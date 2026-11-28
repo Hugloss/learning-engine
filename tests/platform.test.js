@@ -1,0 +1,33 @@
+'use strict';
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {QuestionPlatform,QuestionSession}=require('../index');
+function registry(){
+ const ref={bankId:'math',id:'forty-two',revision:1};
+ const q={ref,prompt:'Synthetic test: six times seven?',skillIds:['multiplication'],
+  responseSpec:{kind:'numeric'},assessmentSpec:{kind:'numeric-exact',expected:42}};
+ const engine=QuestionPlatform.createRegistry();
+ engine.register({describe:()=>({bankId:'math',revision:1}),
+  listQuestionIds:()=>[ref.id],getQuestion:id=>id===ref.id?q:null});
+ return {engine,ref};
+}
+test('portable registry has no subject knowledge or authoring dependency',()=>{
+ const {engine,ref}=registry();
+ assert.equal(engine.resolve(ref).assessmentSpec.expected,42);
+ assert.equal(engine.present(ref).assessmentSpec,undefined);
+ assert.equal(engine.assessDetailed(ref,42).evaluation.level,'correct');
+ assert.equal(engine.assess(ref,41).status,'incorrect');
+ assert.equal(engine.assess(ref,'not-a-number').status,'invalid');
+});
+test('standalone sessions preserve exam secrecy and evidence contracts',()=>{
+ const {engine,ref}=registry();
+ const session=QuestionSession.create(engine,{mode:'test',refs:[ref],sessionId:'migration-test'});
+ assert.equal(session.current().question.responseSpec.kind,'numeric');
+ assert.deepEqual(session.answer(42),{accepted:true,feedback:null});
+ assert.equal(JSON.stringify(session.snapshot()).includes('correct'),false);
+ session.next();
+ const result=session.finish();
+ assert.equal(result.correct,1);
+ assert.equal(result.assessmentSummary.total,1);
+ assert.equal(result.assessments[0].schemaVersion,'learning-assessment.v1');
+});
