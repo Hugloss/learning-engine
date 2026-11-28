@@ -5,5 +5,7 @@ module.exports=Object.freeze({
   Decisions:require('./src/decision-v1'),
   PublicQuestion:require('./src/public-question-v1'),
   ProtectedDelivery:require('./src/protected-delivery-v1'),
-  HttpAdapter:require('./src/http-adapter-v1')
+  HttpAdapter:require('./src/http-adapter-v1'),
+  QuestionPlatform:require('./src/question-platform'),
+  QuestionSession:require('./src/question-session')
 });
