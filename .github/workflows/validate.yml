@@ -1,8 +1,8 @@
 name: Validate Learning Engine
+# CI is manually triggered only while the solo-developer project is in MVP stage.
+# No PR/push Actions minutes are consumed until credits return.
 on:
-  pull_request:
-  push:
-    branches: [main]
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
