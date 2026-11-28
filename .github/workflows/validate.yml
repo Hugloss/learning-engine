@@ -1,0 +1,22 @@
+name: Validate Learning Engine
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm test
+      - name: Guard against private content
+        run: |
+          set -eu
+          for path in knowledge-banks private-banks public/data learning-policies; do
+            if test -e "$path"; then echo "Forbidden private content: $path"; exit 1; fi
+          done
