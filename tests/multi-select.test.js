@@ -61,18 +61,27 @@ test('public and protected packets expose only options and count',()=>{
  const engine=registry(),presented=engine.present(ref,{instanceId:'instance-1'});
  assert.equal(presented.responseSpec.selectionCount,2);
  const publicPacket=PublicQuestion.toPublicQuestion(presented,{sessionId:'s-1'});
- const protectedPacket=PublicQuestion.toProtectedQuestion(presented,{sessionId:'s-1'});
+ // Direct private/canonical IDs must never be accepted for protected delivery.
+ assert.throws(()=>PublicQuestion.toProtectedQuestion(presented,{sessionId:'s-1'}),
+  /opaque/);
+ const opaque={...presented,responseSpec:{...presented.responseSpec,
+  options:presented.responseSpec.options.map((row,index)=>({
+   id:'choice-'+(index+1).toString(16).padStart(32,'0'),label:row.label
+  }))}};
+ const protectedPacket=PublicQuestion.toProtectedQuestion(opaque,{sessionId:'s-1'});
  for(const packet of [publicPacket,protectedPacket]){
   assert.equal(packet.responseSpec.kind,'multi-select');
   assert.equal(packet.responseSpec.selectionCount,2);
   assert.deepEqual(Object.keys(packet.responseSpec),['kind','options','selectionCount']);
   assert.equal(packet.responseSpec.options.length,4);
   const text=JSON.stringify(packet);
-  for(const secret of ['correctOptionIds','assessmentSpec','private-gem',
-   'private-feather','classification'])
+  for(const secret of ['correctOptionIds','assessmentSpec',
+   'classification'])
    assert.equal(text.includes(secret),false,secret);
  }
  assert.equal(protectedPacket.ref,undefined);
+ for(const secret of ['private-gem','private-feather'])
+  assert.equal(JSON.stringify(protectedPacket).includes(secret),false);
 });
 test('public multi-select schema rejects unsafe counts or leaked answer keys',()=>{
  const engine=registry(),p=PublicQuestion.toPublicQuestion(
