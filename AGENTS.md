@@ -79,3 +79,23 @@ For documentation-only PRs, inspect links/contracts locally. `[skip ci]` may be 
 - Are help versus independent answers, test versus training and insufficient evidence represented separately?
 - Did actual Node tests pass locally? Record exact checks run and limits, not blanket claims.
 - Are changes safe for a **public, unlicensed-yet** package with no private data, and do they avoid unnecessary hosted minutes?
+
+## Additional response kind: unordered multi-select
+
+- `multi-select` represents a **set**, not an ordered sequence. A
+  question specifies `responseSpec.selectionCount`, while the private
+  grader owns `assessmentSpec.correctOptionIds`.
+- Keep question/bank authoring completely outside this public package.
+  Never copy original Ordjakten lab choices, answers or proprietary
+  selection policies into the generic engine.
+- Update all three boundaries when adding a response kind:
+  `QuestionPlatform` validate/grade/present, `PublicQuestion`
+  projection/validation, and `ProtectedDelivery` opaque mapping.
+- Protected packets of any choice-based kind must use per-session
+  `choice-<32 lowercase hex>` IDs; raw canonical option IDs must
+  fail closed. Do not weaken this validator to make a direct bank
+  presentation pass.
+- For `multi-select`, reject duplicates, wrong selection counts and
+  unknown IDs before grading, and treat the set as unordered.
+  Tests/exams must continue to hide feedback until authorized.
+
