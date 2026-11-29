@@ -104,7 +104,7 @@ function validatePlan(rows,count,bankId){
 }
 function validateAnswer(answer,spec,maxBytes){
   const kind=spec.kind;
-  assert(kind==='single-choice'||kind==='numeric'||kind==='ordering',
+  assert(['single-choice','numeric','ordering','multi-select'].includes(kind),
     'invalid_answer');
   const allowed=kind==='numeric'?null:spec.options.map(x=>x.id);
   if(kind==='single-choice'){
@@ -116,8 +116,9 @@ function validateAnswer(answer,spec,maxBytes){
        /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(answer.trim())&&
        Number.isFinite(Number(answer.trim()))),'invalid_answer');
   }else{
-    assert(Array.isArray(answer)&&answer.length===allowed.length&&
-      new Set(answer).size===allowed.length&&
+    const expected=kind==='multi-select'?spec.selectionCount:allowed.length;
+    assert(Array.isArray(answer)&&answer.length===expected&&
+      new Set(answer).size===expected&&
       answer.every(id=>typeof id==='string'&&allowed.includes(id)),
       'invalid_answer');
   }
@@ -128,11 +129,15 @@ function validateAnswer(answer,spec,maxBytes){
   return answer;
 }
 function opaquePresentation(spec){
-  assert(isObj(spec)&&['single-choice','ordering','numeric'].includes(spec.kind),
+  assert(isObj(spec)&&['single-choice','ordering','numeric','multi-select'].includes(spec.kind),
     'unsafe_public_projection');
   if(spec.kind==='numeric')return {publicSpec:{kind:'numeric'},optionMap:null};
   assert(Array.isArray(spec.options)&&spec.options.length>=2&&
     spec.options.length<=12,'unsafe_public_projection');
+  if(spec.kind==='multi-select')
+    assert(Number.isSafeInteger(spec.selectionCount)&&
+      spec.selectionCount>=1&&spec.selectionCount<spec.options.length,
+      'unsafe_public_projection');
   const ids=new Set(),map=Object.create(null),options=[];
   for(const option of spec.options){
     assert(isObj(option)&&validToken(option.id)&&
@@ -149,7 +154,9 @@ function opaquePresentation(spec){
     const other=randomInt(index+1);
     [options[index],options[other]]=[options[other],options[index]];
   }
-  return {publicSpec:{kind:spec.kind,options},optionMap:map};
+  return {publicSpec:{kind:spec.kind,options,
+    ...(spec.kind==='multi-select'?{selectionCount:spec.selectionCount}:{})},
+    optionMap:map};
 }
 function canonicalAnswer(response,optionMap,kind){
   if(kind==='numeric')return response;

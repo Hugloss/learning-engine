@@ -62,6 +62,41 @@
       }
     };
   }
+
+  // A selection is a set, not a sequence. This domain-neutral evaluator
+  // supports e.g. the original Ordjakten magic-lab (pick two of four).
+  function multiSelectEvaluator(){
+    return {
+      validate(question){
+        const spec=question.responseSpec,options=spec.options;
+        assert(Array.isArray(options)&&options.length>=2&&options.length<=12,
+          'multi-select needs 2–12 options');
+        const ids=new Set();
+        for(const row of options){
+          assert(obj(row)&&validId(row.id)&&validText(row.label)&&
+            !ids.has(row.id),'Invalid multi-select option');
+          ids.add(row.id);
+        }
+        const count=spec.selectionCount,expected=question.assessmentSpec.correctOptionIds;
+        assert(question.assessmentSpec.kind==='multi-select'&&
+          Number.isSafeInteger(count)&&count>=1&&count<options.length&&
+          Array.isArray(expected)&&expected.length===count&&
+          new Set(expected).size===count&&expected.every(id=>ids.has(id)),
+          'Invalid multi-select answer definition');
+      },
+      grade(question,response){
+        const spec=question.responseSpec,expected=question.assessmentSpec.correctOptionIds;
+        const ids=new Set(spec.options.map(row=>row.id));
+        if(!Array.isArray(response)||response.length!==spec.selectionCount||
+          new Set(response).size!==response.length||
+          response.some(id=>typeof id!=='string'||!ids.has(id)))
+          return {status:'invalid'};
+        const selected=new Set(response);
+        return {status:expected.every(id=>selected.has(id))?'correct':'incorrect'};
+      }
+    };
+  }
+
   function numericEvaluator(){
     return {
       validate(question){
@@ -86,7 +121,7 @@
   function createRegistry(){
     const banks=new Map();
     const evaluators=new Map([['single-choice',choiceEvaluator()],['numeric',numericEvaluator()],
-      ['ordering',orderingEvaluator()]]);
+      ['ordering',orderingEvaluator()],['multi-select',multiSelectEvaluator()]]);
     function registerEvaluator(kind,evaluator){
       assert(validId(kind)&&obj(evaluator)&&typeof evaluator.validate==='function'&&
         typeof evaluator.grade==='function','Invalid evaluator');
@@ -163,8 +198,9 @@
     function present(ref,{seed=0,instanceId=null}={}){
       const question=resolve(ref);
       const kind=question.responseSpec.kind;
-      const response=kind==='single-choice'||kind==='ordering'?
-        {kind,options:seededOrder(question.responseSpec.options,seed,question.ref)}:
+      const response=['single-choice','ordering','multi-select'].includes(kind)?
+        {kind,options:seededOrder(question.responseSpec.options,seed,question.ref),
+         ...(kind==='multi-select'?{selectionCount:question.responseSpec.selectionCount}:{})}:
         {kind};
       return {
         instanceId:instanceId||question.ref.bankId+'/'+question.ref.id+'/'+question.ref.revision+'/'+seed,
