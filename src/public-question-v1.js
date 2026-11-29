@@ -31,8 +31,9 @@ function validateImage(row){
  return row;
 }
 function validateResponse(response){
- check(only(response,['kind','options'])&&
-   ['single-choice','numeric','ordering'].includes(response.kind),
+ check(only(response,response.kind==='multi-select'?
+    ['kind','options','selectionCount']:['kind','options'])&&
+   ['single-choice','numeric','ordering','multi-select'].includes(response.kind),
    'Unsupported public answer interaction');
  if(response.kind==='numeric'){
   check(response.options===undefined,'Numeric response cannot contain options');
@@ -41,6 +42,11 @@ function validateResponse(response){
  check(Array.isArray(response.options)&&
    response.options.length>=2&&response.options.length<=12,
    'Invalid public answer options');
+ if(response.kind==='multi-select')
+  check(Number.isSafeInteger(response.selectionCount)&&
+   response.selectionCount>=1&&
+   response.selectionCount<response.options.length,
+   'Invalid public selection count');
  const ids=new Set();
  for(const row of response.options){
   check(only(row,['id','label'])&&goodId(row.id)&&validText(row.label)&&
@@ -81,9 +87,11 @@ function toPublicQuestion(presentation,{sessionId,media=[]}={}){
  const responseSpec=presentation.responseSpec;
  const publicResponse={
   kind:responseSpec.kind,
-  ...(['single-choice','ordering'].includes(responseSpec.kind)?
+  ...(['single-choice','ordering','multi-select'].includes(responseSpec.kind)?
    {options:Array.isArray(responseSpec.options)?
-    responseSpec.options.map(x=>({id:x.id,label:x.label})):null}:{})
+    responseSpec.options.map(x=>({id:x.id,label:x.label})):null}:{}),
+  ...(responseSpec.kind==='multi-select'?
+   {selectionCount:responseSpec.selectionCount}:{})
  };
  const question={
   schemaVersion:SCHEMA_VERSION,sessionId,
