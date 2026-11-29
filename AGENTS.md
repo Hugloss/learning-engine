@@ -1,0 +1,81 @@
+# AGENTS.md — Learning Engine
+
+> Instructions for contributors and AI coding agents in this **public** repository. Read [README.md](README.md), [SECURITY.md](SECURITY.md), and affected tests before changing a public contract. This is a subject-neutral runtime, **not** a public question bank or deployed private teaching service.
+
+## Purpose and authoritative boundaries
+
+Own a small, versioned, reusable learning/assessment runtime with **no proprietary content**. Consumer applications and separately authorized servers provide question-bank adapters, gameplay presentation, authentication, private recommendation policies and actual data storage.
+
+| Owner | Owns | Must not import into this package |
+| --- | --- | --- |
+| **Learning Engine (this repository)** | Generic registry, question/session contracts, evidence and grading, public-question projection, decision ports, paced protected-delivery protocols and HTTP adapter | School-specific facit, diagnosis/medical grading rules, proprietary mastery thresholds |
+| [Ordjakten](https://github.com/Hugloss/ordjakten) | Public historical Swedish vocabulary game and GitHub Pages client, text UI and already published content | Another authoritative bank-neutral engine or private-account authentication |
+| Separately permissioned learning-content bank | Real questions/answers, revisioned authored content, copyright provenance, subject expert review and private grade port | Public engine source, npm package, GitHub Pages static assets |
+| Separately permissioned policy owner | Private recommendation thresholds and per-subject calibration | Public default policy, client-side JS, automatically inferred mastery |
+| Product/backend integrator | Real user identity, authorization, durable transactional persistence, server clock, quotas, private media endpoints, deployment and operational logging | Assuming in-memory fixture mode is production safe |
+
+**Never confuse a public Git repository with an approved open-source publication.** The current `package.json` is `private: true` and `license: UNLICENSED`. Changing license/publication or npm distribution is an explicit owner decision.
+
+## Exact module ownership
+
+| Path | Contract and safety |
+| --- | --- |
+| `index.js` | Explicit public module exports and package API; avoid new implicit globals |
+| `src/question-platform.js` | Bank-neutral registration, stable bank-scoped IDs and typed response/assessment dispatch |
+| `src/question-session.js` | Session state, question selection/attempt accounting and locked-test feedback |
+| `src/assessment-v1.js` | Versioned assessment outcomes/evaluation levels, rubric compatibility, valid/invalid/incomplete evidence and assistance state |
+| `src/decision-v1.js` | Versioned recommendation intent and verified bank scope/decision coordination, **not** the private ranking policy |
+| `src/public-question-v1.js` | Explicit client-visible allowlist removing forbidden identifiers, labels and private answer/rubric information |
+| `src/protected-delivery-v1.js` | Server-only, paced one-question release, opaque session/instance IDs, quotas and fail-closed adapter capabilities |
+| `src/http-adapter-v1.js` | Thin HTTP contract; real auth/CSRF/CORS/TLS, authorized image tokens and durable storage belong to integrating server |
+| `tests/*.test.js` | Synthetic deterministic behavior, forbidden leakage, stability and negative security cases |
+| `.github/workflows/validate.yml` | Lightweight validation, **not** a deployment of the protected backend |
+
+Keep `question-platform` and `question-session` APIs compatible with the legacy browser UMD global names for existing clients where explicitly promised; new projects should prefer module exports. If breaking a public contract, use a new version and explicit migration tests rather than mutating v1 silently.
+
+## Assessment and evidence invariants
+
+1. **Outcome is not grade.** `completed`, `invalid`, `incomplete`, `ungraded` and `needs-review` remain distinct. Incomplete/ungraded must not become grade zero or an incorrect independent attempt.
+2. **Rubric authority.** A rubric is subject-authored and revisioned. A grader must be explicitly rubric-capable; no silent fallback invents a competence grade.
+3. **Independent attempts.** Preserve question instance ID, bank, question revision, assessment policy revision and evidence provenance. Duplicate attempt IDs fail. Assistance, hints, retries, revealed answer and independent success must not be silently pooled.
+4. **Unknown mastery.** A model/learner summary with insufficient evidence must remain unknown/insufficient. Do not calculate universal `novice` or `expert` thresholds without validated private subject-specific policy.
+5. **Public projection only.** A public question object contains only explicitly allowed client-visible fields; no answer key, private recommendation policy, secret bank reference or internal correct-option IDs.
+6. **Provider-neutral ports.** Consumer banks and policies supply their own implementations through injected typed ports. The engine must not import hidden server policies, external model providers, database clients, personal learner records or live bank data.
+7. **Play versus test.** Exam-mode feedback, grading keys and review explanations remain withheld until the exact authorized completion condition; training-only hints cannot leak into sealed test response.
+
+## Protected question delivery is not a deployed solution
+
+The package has a **server-only protected-delivery contract**, but this repo is NOT the production authenticated service. A real integrator must provide an independently audited, trusted user identity and full transactional account store, with coordinated per-user quotas across workers and restarts.
+
+- Session creation may request up to 100 questions but must not return a question list or answer inventory. Only one opaque question instance may be released at a time under server-controlled cooldown/quotas.
+- An early re-request cannot get a different question by refreshing. Invalid attempts must not advance the bank cursor or leak the correct answer.
+- One-at-a-time pacing limits **bulk automated harvesting**; it cannot guarantee that a legitimate user never records a revealed question, or stop distributed abuse across many accounts.
+- Every HTTP endpoint must reauthenticate and authorize against the actual bank/account, not trust a client-supplied ID, timestamp, quota or snapshot claim.
+- The backend must provide cross-worker transactional persistence, server-derived time, replay protection, secure cookie/session handling, no-cache responses and protected short-lived media URLs. Test-only in-memory storage is rejected in production unless explicitly authorized for fixtures.
+- Static client JavaScript, service workers, source maps, Pages and public Git history are **not private**. Never copy proprietary bank contents or decision thresholds into this repository or generate client bundles containing them.
+
+The public Ordjakten questions already present in public Git history **cannot be made secret retroactively** by moving them to a private project. A future genuinely protected bank must use independently authored, non-public content.
+
+## Testing, dependencies and privacy
+
+Node.js **20+**, no npm dependencies required for the core and no heavyweight Python/YOLO/LLM runtime. Keep the module small and import-safe; do not add auth provider, database, model runner or server hosting machinery to the public package just to satisfy a consumer's integration.
+
+```sh
+npm test
+node --test tests/*.test.js
+```
+
+Test exact grading/feedback behavior, typed bank scope, duplicate attempt exclusion, invalid input, unknown/missing policy, auth capability refusal, quota/cooldown races, after-completion behavior and forbidden private key propagation. A model-free synthetic fixture proves contract behavior, not learning efficacy or medical accuracy.
+
+**Public-repository confidentiality:** no student names, patient data, private school/class lists, secret questions, proprietary rubrics, real learner answers, credentials, private repo identifiers or production traces in code, tests, PRs, CI logs or generated artifacts. Use fictional cases without identifying details. See [SECURITY.md](SECURITY.md).
+
+For documentation-only PRs, inspect links/contracts locally. `[skip ci]` may be used only when no code, tests, schemas, package/workflow behavior or sensitive assets changed; a skipped job is never a passing test.
+
+## Agent PR acceptance
+
+- Is the behavior genuinely bank-neutral and correctly owned by this repo?
+- Has the v1 shape been preserved or intentionally versioned? Are all sensitive fields stripped from public projection?
+- Does the protected path fail closed on missing independent auth, persistence and server clock capabilities?
+- Are help versus independent answers, test versus training and insufficient evidence represented separately?
+- Did actual Node tests pass locally? Record exact checks run and limits, not blanket claims.
+- Are changes safe for a **public, unlicensed-yet** package with no private data, and do they avoid unnecessary hosted minutes?
