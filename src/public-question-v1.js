@@ -119,6 +119,10 @@ function validateProtectedQuestion(question){
   question.instanceId.length>0&&question.instanceId.length<=160&&
   validText(question.prompt),'Invalid protected question envelope');
  validateResponse(question.responseSpec);
+ if(question.responseSpec.kind!=='numeric')
+  check(question.responseSpec.options.every(row=>
+   /^choice-[a-f0-9]{32}$/.test(row.id)),
+   'Protected choices require opaque per-session option IDs');
  if(question.stimulus!==undefined)
   check(validText(question.stimulus),'Invalid protected stimulus');
  if(question.media!==undefined){
