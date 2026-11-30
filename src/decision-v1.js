@@ -198,9 +198,14 @@ function hold(reasonCode,snapshotId,focus){
   focus:copy(focus),action:'hold',reasonCode};
 }
 function createCoordinator(policyPort=null){
+ // The policy identity is part of the trust boundary, not a mutable field
+ // to reread after an asynchronous recommendation returns.
+ const policyIdentity=policyPort===null?null:{
+  id:policyPort.id,revision:policyPort.revision
+ };
  if(policyPort!==null)
-  assert(isObject(policyPort)&&isToken(policyPort.id)&&
-   Number.isSafeInteger(policyPort.revision)&&policyPort.revision>=1&&
+  assert(isObject(policyPort)&&isToken(policyIdentity.id)&&
+   Number.isSafeInteger(policyIdentity.revision)&&policyIdentity.revision>=1&&
    typeof policyPort.recommend==='function','Invalid private policy port');
  async function recommend({entries,focus,snapshotId,sessionStatus='completed',
   allowedBankIds=null}){
@@ -234,7 +239,7 @@ function createCoordinator(policyPort=null){
   }
   return validateDecision(decision,{
    snapshotId,focus,allowedBankIds:banks,
-   policyRef:{id:policyPort.id,revision:policyPort.revision}
+   policyRef:policyIdentity
   });
  }
  return Object.freeze({recommend});

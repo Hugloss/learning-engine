@@ -373,3 +373,19 @@ test('focus getters are captured before their values can be validated',async()=>
   entries:[],focus,snapshotId:'focus-lock'}),
   /Invalid learning focus|Invalid learning focus/);
 });
+
+test('private policy cannot relabel its identity after coordinator creation',async()=>{
+ const port={id:'private-policy',revision:4,
+  async recommend(request){
+   port.id='different-policy';port.revision=99;
+   return {schemaVersion:D.DECISION_VERSION,
+    policyRef:{id:'different-policy',revision:99},
+    snapshotId:request.snapshotId,focus:request.focus,
+    action:'hold',reasonCode:'no_eligible_question'};
+  }};
+ const coord=D.createCoordinator(port);
+ await assert.rejects(()=>coord.recommend({
+  entries:[],focus:{bankId:'physics',skillId:'wave-speed'},
+  snapshotId:'identity-lock'}),
+  /Stale or mismatched private policy decision/);
+});
