@@ -104,7 +104,7 @@ test('attempt and instance IDs reject hidden Unicode before evidence storage',()
   {id:'numeric',revision:1});
  const store=Assessment.createEvidenceLedger();
  for(const invalid of [' \t ','attempt\u202e','attempt\u200djoiner',
-  'attempt\u0085','attempt\u00ad','attempt\u2066']){
+  'attempt\u0085','attempt\u00ad','attempt\u2066',' attempt','attempt ']){
   assert.throws(()=>store.record({attemptId:invalid,instanceId:'one',
    mode:'train',assessment:result}),/Invalid evidence identity/);
   assert.throws(()=>store.record({attemptId:'safe-'+store.entries().length,
