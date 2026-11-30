@@ -275,11 +275,14 @@ function createProtectedDelivery({
         if(error&&error.code==='unauthorized')throw error;
         throw reject('private_bank_unavailable');
       }
+      const token=randomBytes(32).toString('base64url');
+      assert(/^[A-Za-z0-9_-]{43}$/.test(token)&&
+        !state.sessions.some(s=>s?.id===token),'service_unavailable');
       const session={
-        id:randomBytes(32).toString('base64url'),
-        refs,mode,phase:'active',
+        id:token,refs,mode,phase:'active',
         createdAt:at,expiresAt:at+settings.sessionTtlMs,
-        current:null,issued:0,answered:0,issuedChoiceIds:[],counts:{
+        current:null,issued:0,answered:0,
+        issuedChoiceIds:[],issuedInstanceIds:[],counts:{
           correct:0,incorrect:0,partial:0,'needs-review':0,ungraded:0
         }
       };
@@ -302,6 +305,11 @@ function createProtectedDelivery({
       elapsedGate(state,at,settings);
       const ref=session.refs[session.issued];
       const instanceId=randomBytes(24).toString('base64url');
+      assert((session.issuedInstanceIds===undefined||
+        Array.isArray(session.issuedInstanceIds))&&
+        /^[A-Za-z0-9_-]{32}$/.test(instanceId)&&
+        !(session.issuedInstanceIds||[]).includes(instanceId),
+        'unsafe_public_projection');
       let presentation;
       try{
         presentation=await bank.present({identity,ref,instanceId,
@@ -330,6 +338,7 @@ function createProtectedDelivery({
         'unsafe_public_projection');
       for(const choice of nextChoices)oldChoices.add(choice.id);
       session.issuedChoiceIds=[...oldChoices];
+      session.issuedInstanceIds=[...(session.issuedInstanceIds||[]),instanceId];
       session.current={ref,instanceId,packet,optionMap,issuedAt:at,answered:false,
         invalidSubmissions:0};
       session.issued+=1;
