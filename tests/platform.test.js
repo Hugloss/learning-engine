@@ -377,3 +377,31 @@ test('standalone custom presentations refuse unsafe prompt and situation text',(
  const good=QuestionSession.create(custom,{mode:'train',refs:[ref]});
  assert.ok(good.current().question.prompt.includes('👩🏽‍💻'));
 });
+
+test('standalone option projections validate IDs, labels, and selection counts',()=>{
+ const {engine,ref}=registry();
+ const clean=()=>({kind:'single-choice',options:[
+  {id:'public-one',label:'One'},
+  {id:'public-two',label:'Two'}]});
+ const invalid=[
+  s=>{s.options[1].label='Hidden'+String.fromCharCode(0x202e);},
+  s=>{s.options[1].id='public-one';},
+  s=>{s.options[1].label='  ONE  ';},
+  s=>{s.options[0].id='../key';},
+  s=>{delete s.options[0];},
+  s=>{s.kind='multi-select';s.selectionCount=2;},
+  s=>{delete s.options;},
+  s=>{s.kind='numeric';}
+ ];
+ for(const mutate of invalid){
+  const spec=clean();mutate(spec);
+  const registry={present:(...args)=>({...engine.present(...args),
+   responseSpec:spec}),assess:(...args)=>engine.assess(...args)};
+  const round=QuestionSession.create(registry,{mode:'train',refs:[ref]});
+  assert.throws(()=>round.current(),/Invalid question presentation/);
+ }
+ const correct={present:(...args)=>({...engine.present(...args),
+  responseSpec:clean()}),assess:(...args)=>engine.assess(...args)};
+ assert.equal(QuestionSession.create(correct,{mode:'train',refs:[ref]})
+  .current().question.responseSpec.options.length,2);
+});
