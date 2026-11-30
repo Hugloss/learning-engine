@@ -470,6 +470,10 @@ test('authenticated identity controls fail before account storage or private ban
   {tenantId:'school',subjectId:'learner\u200dsecret'},
   {tenantId:'school\u0085',subjectId:'learner'},
   {tenantId:'school',subjectId:'learner\u00ad'},
+  {tenantId:' school',subjectId:'learner'},
+  {tenantId:'school ',subjectId:'learner'},
+  {tenantId:'school',subjectId:' learner'},
+  {tenantId:'school',subjectId:'learner '},
   {tenantId:'school\u061c',subjectId:'learner'}
  ]){
   let accessed=0;
