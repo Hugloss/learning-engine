@@ -344,13 +344,25 @@ function validateActivePacket(session){
     typeof current.instanceId==='string'&&
     /^[A-Za-z0-9_-]{32}$/.test(current.instanceId),
     'storage_unavailable');
-  const expected=session.refs?.[session.issued-1];
+  const planned=session.refs?.[session.issued-1];
+  const storedRef=current.ref;
+  // A durable adapter can provide a changing current.ref getter. Capture
+  // both reference identities once, compare exactly, and grade the captured
+  // current reference rather than the mutable stored object.
+  const expected=isObj(planned)?{
+    bankId:planned.bankId,id:planned.id,revision:planned.revision
+  }:null;
+  const activeRef=isObj(storedRef)?{
+    bankId:storedRef.bankId,id:storedRef.id,revision:storedRef.revision
+  }:null;
   assert(packet.sessionId===session.id&&
     packet.instanceId===current.instanceId&&
-    isObj(expected)&&isObj(current.ref)&&
-    expected.bankId===current.ref.bankId&&
-    expected.id===current.ref.id&&
-    expected.revision===current.ref.revision,
+    isObj(expected)&&isObj(activeRef)&&
+    validToken(expected.bankId)&&validToken(expected.id)&&
+    Number.isSafeInteger(expected.revision)&&expected.revision>=1&&
+    expected.bankId===activeRef.bankId&&
+    expected.id===activeRef.id&&
+    expected.revision===activeRef.revision,
     'storage_unavailable');
   let pinnedMap=null;
   if(packet.responseSpec.kind==='numeric'){
@@ -378,6 +390,7 @@ function validateActivePacket(session){
   // Replace untrusted stored getters only after all stored-provenance checks
   // have passed, before returning a resumed packet or invoking the grader.
   if(pinnedMap!==null)current.optionMap=pinnedMap;
+  current.ref=activeRef;
   return packet;
  }catch(_){throw reject('storage_unavailable')}
 }
