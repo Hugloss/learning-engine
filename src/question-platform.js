@@ -35,6 +35,21 @@
     for(let i=0;i<value.length;i++)if(!Object.hasOwn(value,i))return false;
     return true;
   }
+  function physicalOptions(options,message){
+    assert(Array.isArray(options)&&options.length>=2&&options.length<=12,
+      message);
+    const rows=[];
+    for(let i=0;i<options.length;i++){
+      const slot=Object.getOwnPropertyDescriptor(options,i);
+      assert(slot&&Object.hasOwn(slot,'value')&&obj(slot.value),message);
+      const id=Object.getOwnPropertyDescriptor(slot.value,'id');
+      const label=Object.getOwnPropertyDescriptor(slot.value,'label');
+      assert(id&&Object.hasOwn(id,'value')&&
+        label&&Object.hasOwn(label,'value'),message);
+      rows.push({id:id.value,label:label.value});
+    }
+    return rows;
+  }
   function distinctOptionLabels(options){
     const labels=options.map(option=>option.label.normalize('NFC')
       .toLocaleLowerCase('sv-SE').trim().replace(/\s+/gu,' '));
@@ -44,8 +59,9 @@
   function choiceEvaluator(){
     return {
       validate(question){
-        const options=question.responseSpec.options;
-        assert(Array.isArray(options)&&options.length>=2&&options.length<=12,'single-choice needs 2–12 options');
+        const rawOptions=question.responseSpec.options;
+        assert(Array.isArray(rawOptions)&&rawOptions.length>=2&&rawOptions.length<=12,'single-choice needs 2–12 options');
+        const options=physicalOptions(rawOptions,'Invalid choice');
         const ids=new Set();
         for(const option of options){
           assert(obj(option)&&validId(option.id)&&validText(option.label),'Invalid choice');
@@ -57,7 +73,8 @@
           ids.has(question.assessmentSpec.correctOptionId),'Invalid choice answer');
       },
       grade(question,response){
-        const ids=question.responseSpec.options.map(x=>x.id);
+        const ids=physicalOptions(question.responseSpec.options,'Invalid choice')
+          .map(x=>x.id);
         if(typeof response!=='string'||!ids.includes(response))return {status:'invalid'};
         return {status:response===question.assessmentSpec.correctOptionId?'correct':'incorrect'};
       }
@@ -66,9 +83,10 @@
   function orderingEvaluator(){
     return {
       validate(question){
-        const options=question.responseSpec.options;
-        assert(Array.isArray(options)&&options.length>=2&&options.length<=12,
+        const rawOptions=question.responseSpec.options;
+        assert(Array.isArray(rawOptions)&&rawOptions.length>=2&&rawOptions.length<=12,
           'ordering needs 2–12 options');
+        const options=physicalOptions(rawOptions,'Invalid ordering option');
         const ids=new Set();
         for(const option of options){
           assert(obj(option)&&validId(option.id)&&validText(option.label),'Invalid ordering option');
@@ -83,7 +101,8 @@
       },
       grade(question,response){
         const expected=question.assessmentSpec.correctOrder;
-        const ids=new Set(question.responseSpec.options.map(row=>row.id));
+        const ids=new Set(physicalOptions(question.responseSpec.options,
+          'Invalid ordering option').map(row=>row.id));
         if(!denseArray(response)||response.length!==expected.length||
           new Set(response).size!==expected.length||response.some(id=>!ids.has(id)))
           return {status:'invalid'};
@@ -97,9 +116,10 @@
   function multiSelectEvaluator(){
     return {
       validate(question){
-        const spec=question.responseSpec,options=spec.options;
-        assert(Array.isArray(options)&&options.length>=2&&options.length<=12,
+        const spec=question.responseSpec,rawOptions=spec.options;
+        assert(Array.isArray(rawOptions)&&rawOptions.length>=2&&rawOptions.length<=12,
           'multi-select needs 2–12 options');
+        const options=physicalOptions(rawOptions,'Invalid multi-select option');
         const ids=new Set();
         for(const row of options){
           assert(obj(row)&&validId(row.id)&&validText(row.label)&&
@@ -116,7 +136,8 @@
       },
       grade(question,response){
         const spec=question.responseSpec,expected=question.assessmentSpec.correctOptionIds;
-        const ids=new Set(spec.options.map(row=>row.id));
+        const ids=new Set(physicalOptions(spec.options,
+          'Invalid multi-select option').map(row=>row.id));
         if(!denseArray(response)||response.length!==spec.selectionCount||
           new Set(response).size!==response.length||
           response.some(id=>typeof id!=='string'||!ids.has(id)))
@@ -267,7 +288,7 @@
     }
     function seededOrder(options,seed,ref){
       assert(Number.isSafeInteger(seed)&&seed>=0&&seed<=4294967295,'Invalid random seed');
-      const list=options.map(option=>({id:option.id,label:option.label}));
+      const list=physicalOptions(options,'Invalid presentation choices');
       let hash=2166136261;
       const key=ref.bankId+'/'+ref.id+'/'+ref.revision+'/'+seed;
       for(const char of key)hash=Math.imul(hash^char.charCodeAt(0),16777619)>>>0;
