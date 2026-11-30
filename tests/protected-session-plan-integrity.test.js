@@ -130,3 +130,23 @@ test('sparse persisted private plans cannot masquerade as completed sessions',as
   error=>error.code==='storage_unavailable');
  assert.equal((await createWith([existingSession()])).status,'started');
 });
+
+test('stored plan validation cannot be replaced by custom refs.every',async()=>{
+ const invalid=existingSession();
+ let calls=0;
+ invalid.refs=[{bankId:'physics',id:'question-one',revision:0}];
+ invalid.refs.every=()=>{calls++;return true};
+ await assert.rejects(()=>createWith([invalid]),
+  error=>error.code==='storage_unavailable');
+ assert.equal(calls,0,'must inspect physical stored reference');
+ const mixed=existingSession();
+ mixed.refs.push({bankId:'another-bank',id:'question-two',revision:1});
+ mixed.refs.every=()=>true;
+ mixed.issued=2;mixed.answered=2;mixed.counts.correct=2;
+ await assert.rejects(()=>createWith([mixed]),
+  error=>error.code==='storage_unavailable');
+ const valid=existingSession();
+ valid.refs.every=()=>{throw Error('stored every must not run')};
+ const result=await createWith([valid]);
+ assert.equal(result.status,'started');
+});
