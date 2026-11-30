@@ -210,3 +210,32 @@ test('persisted quota history cannot override filter to erase prior starts',asyn
   error=>error.code==='session_quota');
  assert.equal(filtered,0,'previous starts must survive the custom filter');
 });
+
+test('persisted issued-ID inventories reject forged iterators and every methods',async()=>{
+ const compact={id:'old-session',phase:'completed',
+  expiresAt:now+60000};
+ const physical=['invalid-choice-id'];
+ let iteratorCalls=0,everyCalls=0;
+ physical[Symbol.iterator]=function*(){
+  iteratorCalls++;yield 'choice-'+('a'.repeat(32));
+ };
+ physical.every=()=>{everyCalls++;return true};
+ await assert.rejects(()=>start({...clean(),sessions:[{
+  ...compact,issuedChoiceIds:physical
+ }]}),error=>error.code==='storage_unavailable');
+ assert.deepEqual([iteratorCalls,everyCalls],[0,0]);
+ const invalidInstance=['broken-instance'];
+ invalidInstance[Symbol.iterator]=function*(){yield 'B'.repeat(32)};
+ invalidInstance.every=()=>true;
+ await assert.rejects(()=>start({...clean(),sessions:[{
+  ...compact,issuedInstanceIds:invalidInstance
+ }]}),error=>error.code==='storage_unavailable');
+ // A valid physical ID remains valid even when untrusted array helpers
+ // would throw or yield an unrelated value.
+ const valid=['choice-'+('a'.repeat(32))];
+ valid.every=()=>{throw Error('must not use custom every')};
+ valid[Symbol.iterator]=function*(){throw Error('must not use iterator')};
+ assert.equal((await start({...clean(),sessions:[{
+  ...compact,issuedChoiceIds:valid
+ }]})).status,'started');
+});
