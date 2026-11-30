@@ -318,3 +318,23 @@ test('standalone sessions capture detailed evidence before an assessor can mutat
  assert.equal(result.evidence[0].assessment.evidence.skillIds[0],
   'multiplication');
 });
+
+test('standalone finish is retryable after a failed evidence summary projection',()=>{
+ const {engine,ref}=registry();
+ const round=QuestionSession.create(engine,{mode:'train',
+  refs:[ref],sessionId:'atomic-finish'});
+ assert.equal(round.answer(42).accepted,true);
+ round.next();
+ const Assessment=require('../index').Assessment;
+ const original=Assessment.summarize;
+ try{
+  Assessment.summarize=()=>{throw Error('Synthetic summary failure');};
+  assert.throws(()=>round.finish(),/Synthetic summary failure/);
+  assert.equal(round.snapshot().finished,false);
+ }finally{Assessment.summarize=original;}
+ const result=round.finish();
+ assert.equal(result.correct,1);
+ assert.equal(result.assessmentSummary.total,1);
+ assert.equal(round.snapshot().finished,true);
+ assert.throws(()=>round.finish(),/Round already finished/);
+});
