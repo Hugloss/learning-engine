@@ -166,3 +166,30 @@ test('malformed media inputs cannot bypass public projection validation',()=>{
    sessionId:'session-1',media:[item]}),/Invalid static image asset/);
  }
 });
+
+test('public projections reject visually duplicate answers even with distinct IDs',()=>{
+ for(const [first,second] of [
+  ['Första svar','första svar'],
+  ['Första svar','Första svar'],
+  ['Nästa steg',' NÄSTA    STEG ']
+ ]){
+  const q=source();
+  q.responseSpec.options[0].label=first;
+  q.responseSpec.options[1].label=second;
+  assert.throws(()=>Public.toPublicQuestion(q,{sessionId:'session-1'}),
+   /Duplicate or unsafe public option label/);
+ }
+});
+
+test('protected question projections also reject normalized duplicate choices',()=>{
+ const q=source();
+ q.responseSpec.options[0]={id:'choice-'+'a'.repeat(32),
+  label:'Samma svar'};
+ q.responseSpec.options[1]={id:'choice-'+'b'.repeat(32),
+  label:'samma   SVAR'};
+ assert.throws(()=>Public.toProtectedQuestion(q,{sessionId:'session-1'}),
+  /Duplicate or unsafe public option label/);
+ q.responseSpec.options[1].label='Ett annat svar';
+ const accepted=Public.toProtectedQuestion(q,{sessionId:'session-1'});
+ assert.equal(accepted.responseSpec.options.length,2);
+});

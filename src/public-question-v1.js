@@ -74,11 +74,16 @@ function validateResponse(response){
    response.selectionCount>=1&&
    response.selectionCount<response.options.length,
    'Invalid public selection count');
- const ids=new Set();
+ const ids=new Set(),labels=new Set();
  for(const row of response.options){
   check(only(row,['id','label'])&&goodId(row.id)&&validText(row.label)&&
     !ids.has(row.id),'Duplicate or unsafe public option');
-  ids.add(row.id);
+  // Distinct opaque IDs are not enough when two displayed answers look
+  // identical after Unicode, Swedish casing and whitespace normalization.
+  const label=row.label.normalize('NFC').toLocaleLowerCase('sv-SE')
+   .trim().replace(/\s+/gu,' ');
+  check(!labels.has(label),'Duplicate or unsafe public option label');
+  ids.add(row.id);labels.add(label);
  }
  return response;
 }
