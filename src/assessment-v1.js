@@ -185,7 +185,12 @@
         reason:'Requires a separately qualified bank-specific mastery policy'}
     };
   }
-  function createEvidenceLedger(){
+  function createEvidenceLedger(options={}){
+    assert(object(options)&&Object.keys(options).every(k=>k==='maxAttempts'),
+      'Invalid evidence ledger limits');
+    const maxAttempts=options.maxAttempts===undefined?20000:options.maxAttempts;
+    assert(Number.isSafeInteger(maxAttempts)&&maxAttempts>=1&&maxAttempts<=20000,
+      'Invalid evidence ledger limits');
     const attempts=new Map(),seenInstances=new Set();
     function record({attemptId,instanceId,mode,assistance='unknown',assessment,
       difficultyBand=null,activityKind=null,observedDay=null}){
@@ -194,6 +199,7 @@
       assert(['unknown','none','hint','retry','revealed'].includes(assistance),
         'Invalid assistance observation');
       assert(!attempts.has(attemptId),'Duplicate attempt evidence');
+      assert(attempts.size<maxAttempts,'Evidence ledger capacity exceeded');
       assert(difficultyBand===null||(validId(difficultyBand)&&difficultyBand.length<=64),
         'Invalid difficulty band');
       assert(activityKind===null||(validId(activityKind)&&activityKind.length<=64),

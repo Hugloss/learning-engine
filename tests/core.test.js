@@ -116,3 +116,31 @@ test('attempt and instance IDs reject hidden Unicode before evidence storage',()
   mode:'train',assessment:result});
  assert.equal(accepted.attemptId,'attempt:ö-one');
 });
+
+
+test('ledger capacity is bounded before recording and preserves prior evidence',()=>{
+ const q={ref:{bankId:'physics',id:'q-limit',revision:1},
+  responseSpec:{kind:'numeric'},assessmentSpec:{kind:'numeric-exact',expected:42},
+  skillIds:['arithmetic'],reviewStatus:'reviewed'};
+ const grade=Assessment.fromEvaluator(q,{status:'correct'},
+  {id:'numeric',revision:1});
+ const ledger=Assessment.createEvidenceLedger({maxAttempts:2});
+ for(let i=0;i<2;i++)ledger.record({attemptId:'trial-'+i,
+  instanceId:'instance-'+i,mode:'train',assistance:'none',assessment:grade});
+ assert.equal(ledger.report({bankId:'physics'}).qualifiedIndependentAttempts,2);
+ assert.throws(()=>ledger.record({attemptId:'trial-2',
+  instanceId:'instance-2',mode:'train',assessment:grade}),
+  /Evidence ledger capacity exceeded/);
+ assert.equal(ledger.entries().length,2);
+ assert.equal(ledger.report({bankId:'physics'}).qualifiedIndependentAttempts,2);
+});
+test('evidence capacity configuration stays inside decision-view limits',()=>{
+ for(const bad of [0,-1,1.2,20001,Number.MAX_SAFE_INTEGER,'10']){
+  assert.throws(()=>Assessment.createEvidenceLedger({maxAttempts:bad}),
+   /Invalid evidence ledger limits/);
+ }
+ assert.throws(()=>Assessment.createEvidenceLedger({unbounded:true}),
+  /Invalid evidence ledger limits/);
+ assert.doesNotThrow(()=>Assessment.createEvidenceLedger());
+ assert.doesNotThrow(()=>Assessment.createEvidenceLedger({maxAttempts:20000}));
+});
