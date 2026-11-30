@@ -92,7 +92,15 @@
          !Array.isArray(sourceSkills)||sourceSkills.length===0||
          sourceSkills.length>64)
         throw new Error('Invalid question presentation');
-      const skillIds=[...sourceSkills];
+      // Only the physical source slots are part of the authored skill list.
+      // An overridden iterator must not swap a genuine skill for an
+      // unrelated private-bank or mastered-skill label.
+      const skillIds=[];
+      for(let i=0;i<sourceSkills.length;i++){
+        if(!Object.hasOwn(sourceSkills,i))
+          throw new Error('Invalid question presentation');
+        skillIds.push(sourceSkills[i]);
+      }
       if(skillIds.some(skill=>typeof skill!=='string'||!refId.test(skill)))
         throw new Error('Invalid question presentation');
       const kind=spec.kind,options=spec.options,
@@ -105,13 +113,18 @@
       if(options!==undefined){
         if(!Array.isArray(options)||options.length<2||options.length>12)
           throw new Error('Invalid question presentation');
-        for(let i=0;i<options.length;i++)
-          if(!Object.hasOwn(options,i)||!options[i]||
-             typeof options[i]!=='object')
+        // Validate physical array entries, not a custom .map() or iterator.
+        // Capture each option's id and label only once, then validate the
+        // exact values that the learner will see.
+        exposedOptions=[];
+        for(let i=0;i<options.length;i++){
+          if(!Object.hasOwn(options,i))
             throw new Error('Invalid question presentation');
-        // Project before validation: source getters must never supply a
-        // different option ID/label after its first successful check.
-        exposedOptions=options.map(o=>({id:o.id,label:o.label}));
+          const option=options[i];
+          if(!option||typeof option!=='object'||Array.isArray(option))
+            throw new Error('Invalid question presentation');
+          exposedOptions.push({id:option.id,label:option.label});
+        }
         const seenIds=new Set(),seenLabels=new Set();
         for(const option of exposedOptions){
           if(typeof option.id!=='string'||!refId.test(option.id)||
