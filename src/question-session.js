@@ -45,7 +45,12 @@
       }
     }
     if(!Number.isSafeInteger(seed)||seed<0||seed>4294967295)throw new Error('Invalid round seed');
-    if(typeof sessionId!=='string'||!sessionId||sessionId.length>128)throw new Error('Invalid session ID');
+    // Session instance IDs later become evidence ledger keys. Refuse hidden
+    // Unicode controls and padding before any private presentation is loaded.
+    const unsafeSession=/[\u0000-\u001f\u007f-\u009f\u00ad\u061c\u180e\u200b-\u200f\u2028-\u202e\u2060\u2066-\u2069\ufeff]/u;
+    if(typeof sessionId!=='string'||!sessionId||sessionId.length>128||
+       sessionId!==sessionId.trim()||unsafeSession.test(sessionId))
+      throw new Error('Invalid session ID');
     const rounds=refs.map((ref,index)=>{
       const instanceId=sessionId+':'+index;
       return {ref:{...ref},instanceId,
