@@ -281,3 +281,26 @@ test('external evidence cannot submit sparse rubric criteria or skill arrays',()
  }
  assert.equal(D.evidenceView({entries:[baseline],focus}).qualifiedIndependentAttempts,1);
 });
+
+
+test('question revisions do not manufacture independent question diversity',()=>{
+ const store=ledger();
+ for(let revision=1;revision<=4;revision++){
+  const ref={bankId:'physics',id:'same-canonical-question',revision};
+  const q={ref,responseSpec:{kind:'numeric'},
+   assessmentSpec:{kind:'numeric-exact',expected:42},
+   skillIds:['wave-speed'],reviewStatus:'reviewed'};
+  const graded=A.fromEvaluator(q,{status:'correct'},
+   {id:'numeric',revision:1});
+  store.record({attemptId:'revision-attempt-'+revision,
+   instanceId:'revision-instance-'+revision,
+   mode:'test',assistance:'none',assessment:graded,
+   observedDay:20000+revision});
+ }
+ const view=D.evidenceView({entries:store.entries(),focus});
+ assert.equal(view.qualifiedIndependentAttempts,4);
+ assert.equal(view.distinctQualifiedQuestions,1);
+ assert.equal(view.distinctSuccessfulQuestions,1);
+ assert.equal(store.report({bankId:'physics',skillId:'wave-speed'})
+  .distinctReviewedQuestions,1);
+});

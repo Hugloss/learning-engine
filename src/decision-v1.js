@@ -133,7 +133,9 @@ function evidenceView({entries,focus}){
   independent+=1;
   qualifiedByLevel[row.evaluation.level]+=1;
   const ref=row.questionRef;
-  const key=ref.bankId+'/'+ref.id+'/'+ref.revision;
+  // A new revision of the same canonical question is not a new skill
+  // demonstration. Revisions retain provenance, but not extra diversity.
+  const key=ref.bankId+'/'+ref.id;
   qualified.add(key);
   if(['correct','excellent'].includes(row.evaluation.level))successes.add(key);
   if(row.observedDay!==undefined){
