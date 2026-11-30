@@ -231,3 +231,31 @@ test('session and instance envelopes refuse controls and noncanonical IDs',()=>{
    /Invalid protected question envelope/);
  }
 });
+
+test('direct public and protected envelope validators capture checked fields',()=>{
+ const clean=Public.toPublicQuestion(source(),{sessionId:'session-1'});
+ let reads=0;
+ const mutable={...clean};
+ Object.defineProperty(mutable,'prompt',{enumerable:true,
+  get:()=>++reads===1?'Safe prompt':
+   'Unsafe'+String.fromCharCode(0x202e)});
+ const accepted=Public.validatePublicQuestion(mutable);
+ assert.equal(accepted.prompt,'Safe prompt');
+ assert.equal(JSON.stringify(accepted).includes('Unsafe'),false);
+ reads=0;
+ const nested=Public.toPublicQuestion(source(),{sessionId:'session-1'});
+ Object.defineProperty(nested.responseSpec.options[0],'label',{enumerable:true,
+  get:()=>++reads===1?'Struktur A':
+   'Unsafe'+String.fromCharCode(0x202e)});
+ assert.equal(Public.validatePublicQuestion(nested).responseSpec.options[0].label,
+  'Struktur A');
+ reads=0;
+ const protectedPacket={schemaVersion:Public.PROTECTED_SCHEMA_VERSION,
+  sessionId:'session-1',instanceId:'instance-1',prompt:'Safe prompt',
+  responseSpec:{kind:'numeric'}};
+ Object.defineProperty(protectedPacket,'prompt',{enumerable:true,
+  get:()=>++reads===1?'Safe prompt':
+   'Unsafe'+String.fromCharCode(0x202e)});
+ assert.equal(Public.validateProtectedQuestion(protectedPacket).prompt,
+  'Safe prompt');
+});
