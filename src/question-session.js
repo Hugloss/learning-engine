@@ -148,14 +148,17 @@
            captured.questionRef.revision!==row.ref.revision)
           throw new Error('Assessment question reference mismatch');
       }
-      const grade=captured?{status:captured.status}:registry.assess(row.ref,response);
-      // A custom grading port must not manufacture accepted learning
-      // evidence by returning an unknown or malformed outcome.
-      if(!grade||typeof grade!=='object'||![
+      const rawGrade=captured?{status:captured.status}:
+        registry.assess(row.ref,response);
+      // Only a validated grading status can become feedback or final
+      // evidence. Never retain assessor-owned objects or extra private keys.
+      const status=rawGrade?.status;
+      if(!rawGrade||typeof rawGrade!=='object'||![
         'correct','incorrect','partial','needs-review','ungraded',
         'invalid','incomplete'
-      ].includes(grade.status))
+      ].includes(status))
         throw new Error('Invalid question assessment result');
+      const grade={status};
       if(['invalid','incomplete'].includes(grade.status))return {accepted:false,feedback:null};
       row.grade=grade;
       row.assessment=captured;

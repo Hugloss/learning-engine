@@ -434,3 +434,25 @@ test('standalone projections pin fields before validating injected getters',()=>
  });
  assert.equal(count.responseSpec.selectionCount,1);
 });
+
+test('fallback assessor cannot leak private extras or mutate accepted grading',()=>{
+ const {engine,ref}=registry();
+ for(const mode of ['train','test']){
+  const grade={status:'correct',correctOptionId:'private-answer',
+   assessmentSpec:{expected:42}};
+  const adapter={present:(...args)=>engine.present(...args),assess:()=>grade};
+  const round=QuestionSession.create(adapter,{mode,refs:[ref],
+   sessionId:'fallback-sealed'});
+  const accepted=round.answer(42);
+  assert.equal(accepted.accepted,true);
+  if(mode==='train')assert.deepEqual(accepted.feedback,{status:'correct'});
+  else assert.equal(accepted.feedback,null);
+  assert.equal(JSON.stringify(accepted).includes('private-answer'),false);
+  grade.status='incorrect';
+  round.next();
+  const result=round.finish();
+  assert.equal(result.correct,1);
+  assert.equal(result.incorrect,0);
+  assert.equal(JSON.stringify(result).includes('private-answer'),false);
+ }
+});
