@@ -304,3 +304,24 @@ test('question revisions do not manufacture independent question diversity',()=>
  assert.equal(store.report({bankId:'physics',skillId:'wave-speed'})
   .distinctReviewedQuestions,1);
 });
+
+test('private policy result is captured before scope and answer-leak validation',()=>{
+ const expected={snapshotId:'admitted-1',
+  focus:{bankId:'physics',skillId:'wave-speed'},
+  allowedBankIds:['physics'],policyRef:{id:'private-policy',revision:1}};
+ const safe={bankId:'physics',id:'next-safe',revision:1};
+ const escaped={bankId:'medicine',id:'secret-question',revision:1,
+  correctOptionId:'private-answer'};
+ let reads=0;
+ const response={schemaVersion:D.DECISION_VERSION,
+  policyRef:{id:'private-policy',revision:1},
+  snapshotId:expected.snapshotId,focus:expected.focus,
+  action:'practice_similar',reasonCode:'needs_reinforcement'};
+ Object.defineProperty(response,'target',{enumerable:true,
+  get:()=>++reads<3?safe:escaped});
+ const result=D.validateDecision(response,expected);
+ assert.deepEqual(result.target,safe);
+ assert.equal(JSON.stringify(result).includes('private-answer'),false);
+ assert.throws(()=>D.validateDecision({...response,target:escaped},expected),
+  /Invalid bank-scoped question reference/);
+});
