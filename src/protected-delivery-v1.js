@@ -88,10 +88,19 @@ function validEventTimes(events,now){
 }
 function validIssuedIds(values,pattern,maxItems){
   // Missing history is supported for older persisted sessions. Once
-  // recorded, a malformed or duplicated history is never silently reset.
-  return values===undefined||denseArray(values)&&values.length<=maxItems&&
-    new Set(values).size===values.length&&values.every(value=>
-      typeof value==='string'&&pattern.test(value));
+  // recorded, validate each physical ID slot, not a stored array's
+  // potentially overridden iterator or .every implementation.
+  if(values===undefined)return true;
+  if(!Array.isArray(values)||values.length>maxItems||!denseArray(values))
+    return false;
+  const seen=new Set();
+  for(let index=0;index<values.length;index++){
+    const id=values[index];
+    if(typeof id!=='string'||!pattern.test(id)||seen.has(id))
+      return false;
+    seen.add(id);
+  }
+  return true;
 }
 function validStoredPlan(session){
   // Old compact completed-session metadata can lack the plan. For sessions
