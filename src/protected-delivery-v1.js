@@ -75,6 +75,36 @@ function validIssuedIds(values,pattern,maxItems){
     new Set(values).size===values.length&&values.every(value=>
       typeof value==='string'&&pattern.test(value));
 }
+function validStoredPlan(session){
+  // Old compact completed-session metadata can lack the plan. For sessions
+  // carrying a plan, validate that storage still matches the private
+  // creation contract instead of trusting mutated refs and progress totals.
+  if(session.refs===undefined)return session.phase==='completed';
+  const refs=session.refs;
+  if(!Array.isArray(refs)||refs.length<1||
+     refs.length>defaults.maxQuestionsPerSession)return false;
+  const bankId=refs[0]?.bankId,seen=new Set();
+  if(!validToken(bankId)||!refs.every(ref=>{
+    if(!isObj(ref)||ref.bankId!==bankId||!validToken(ref.id)||
+       !Number.isSafeInteger(ref.revision)||ref.revision<1||
+       seen.has(ref.id))return false;
+    seen.add(ref.id);
+    return true;
+  }))return false;
+  if(!['train','test'].includes(session.mode)||
+     !Number.isSafeInteger(session.issued)||session.issued<0||
+     session.issued>refs.length||
+     !Number.isSafeInteger(session.answered)||session.answered<0||
+     session.answered>session.issued)return false;
+  if(session.phase==='completed'&&session.answered!==refs.length||
+     session.phase==='active'&&session.answered===refs.length)return false;
+  const kinds=['correct','incorrect','partial','needs-review','ungraded'];
+  const counts=session.counts;
+  return isObj(counts)&&Object.keys(counts).length===kinds.length&&
+    kinds.every(key=>Number.isSafeInteger(counts[key])&&counts[key]>=0&&
+      counts[key]<=session.answered)&&
+    kinds.reduce((sum,key)=>sum+counts[key],0)===session.answered;
+}
 function cleanState(state,now){
   assert(isObj(state)&&Array.isArray(state.starts)&&Array.isArray(state.reveals)&&
     Array.isArray(state.sessions),'storage_unavailable');
@@ -92,6 +122,7 @@ function cleanState(state,now){
     session.id.length<=128&&!sessionIds.has(session.id)&&
     Number.isSafeInteger(session.expiresAt)&&session.expiresAt>=0&&
     ['active','completed'].includes(session.phase)&&
+    validStoredPlan(session)&&
     (sessionIds.add(session.id),true)&&
     validIssuedIds(session.issuedChoiceIds,/^choice-[a-f0-9]{32}$/,1200)&&
     validIssuedIds(session.issuedInstanceIds,/^[A-Za-z0-9_-]{32}$/,100))&&
