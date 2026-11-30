@@ -57,6 +57,15 @@
         throw new Error('Invalid assistance observation');
       const detailed=typeof registry.assessDetailed==='function'?
         registry.assessDetailed(row.ref,response):null;
+      // Never accept a forged or wrong-question detailed assessment, then
+      // discover its invalid provenance only at final session completion.
+      if(detailed!==null&&detailed!==undefined){
+        Assessment.validateResult(detailed);
+        if(detailed.questionRef.bankId!==row.ref.bankId||
+           detailed.questionRef.id!==row.ref.id||
+           detailed.questionRef.revision!==row.ref.revision)
+          throw new Error('Assessment question reference mismatch');
+      }
       const grade=detailed?{status:detailed.status}:registry.assess(row.ref,response);
       // A custom grading port must not manufacture accepted learning
       // evidence by returning an unknown or malformed outcome.
