@@ -153,14 +153,24 @@ function validStoredPlan(session){
   }
   const kinds=['correct','incorrect','partial','needs-review','ungraded'];
   const counts=session.counts;
-  const validCounts=isObj(counts)&&
-    Object.keys(counts).length===kinds.length&&
-    kinds.every(key=>Number.isSafeInteger(counts[key])&&counts[key]>=0&&
-      counts[key]<=session.answered)&&
-    kinds.reduce((sum,key)=>sum+counts[key],0)===session.answered;
-  // Do not replace the plan until the entire stored-session contract passes.
-  if(validCounts)session.refs=capturedRefs;
-  return validCounts;
+  if(!isObj(counts)||Object.keys(counts).length!==kinds.length)
+    return false;
+  // A durable adapter's score getter must not report one value during
+  // validation and another when the authenticated summary is emitted.
+  const capturedCounts={};
+  let recorded=0;
+  for(const key of kinds){
+    const value=counts[key];
+    if(!Number.isSafeInteger(value)||value<0||
+       value>session.answered)return false;
+    recorded+=value;
+    capturedCounts[key]=value;
+  }
+  if(recorded!==session.answered)return false;
+  // Commit only after the whole stored-session contract passes.
+  session.refs=capturedRefs;
+  session.counts=capturedCounts;
+  return true;
 }
 function cleanState(state,now){
   assert(isObj(state)&&denseArray(state.starts)&&denseArray(state.reveals)&&
