@@ -100,8 +100,13 @@ function validateEvidence(row){
 }
 // Aggregate observations without inventing mastery or proprietary selection.
 function evidenceView({entries,focus}){
+ // A durable evidence adapter can provide mutable objects and getters.
+ // Analyze exactly the validated snapshot, never re-read source objects.
+ try{focus=copy(focus)}catch(_){throw Error('Invalid learning focus')}
  validateFocus(focus);
  assert(Array.isArray(entries)&&entries.length<=20000,'Invalid evidence population');
+ try{entries=copy(entries)}catch(_){throw Error('Invalid learning evidence')}
+ assert(denseArray(entries,20000),'Invalid evidence population');
  const seen=new Set(),qualified=new Set(),successes=new Set(),days=new Set(),
   independentInstances=new Set(),seenInstances=new Set();
  const byOutcome=counters(OUTCOMES),byLevel=counters(LEVELS),
