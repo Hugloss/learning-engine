@@ -132,7 +132,8 @@
     function finish(){
       if(finished)throw new Error('Round already finished');
       if(rounds.some(row=>row.grade===null))throw new Error('Cannot finish an unanswered round');
-      finished=true;
+      // Commit completion only after all evidence and summary projections succeed.
+      // A transient failure must leave the fully answered round retryable.
       const outcomes=rounds.map(row=>({ref:{...row.ref},status:row.grade.status}));
       const count=status=>outcomes.filter(row=>row.status===status).length;
       const assessments=rounds.map(row=>row.assessment?
@@ -142,12 +143,14 @@
         attemptId:row.instanceId,instanceId:row.instanceId,
         mode,assistance:row.assistance,assessment:JSON.parse(JSON.stringify(row.assessment))
       }));
-      return {mode,answered:outcomes.length,correct:count('correct'),
+      const final={mode,answered:outcomes.length,correct:count('correct'),
         incorrect:count('incorrect'),partial:count('partial'),
         ungraded:count('ungraded'),needsReview:count('needs-review'),
         outcomes,assessments,
         assessmentSummary:{...Assessment.summarize(complete),
           missingDetailed:outcomes.length-complete.length},evidence};
+      finished=true;
+      return final;
     }
     function snapshot(){
       return {mode,index,total:rounds.length,answered:rounds.filter(row=>row.grade!==null).length,
