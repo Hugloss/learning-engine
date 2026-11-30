@@ -41,3 +41,34 @@ test('distinct options remain valid for all built-in choice evaluators',()=>{
   assert.equal(engine.present(q.ref).responseSpec.options.length,2);
  }
 });
+
+test('authoring registry rejects invisible or bidi display text in any interaction',()=>{
+ for(const kind of ['single-choice','ordering','multi-select']){
+  for(const field of ['prompt','stimulus','label']){
+   const q=question(kind,'Första svar','Andra svar');
+   if(field==='prompt')q.prompt='Dold\u202e fråga?';
+   if(field==='stimulus')q.stimulus='En situation\u200b';
+   if(field==='label')q.responseSpec.options[1].label='Ett\u2066 svar';
+   assert.throws(()=>register(q),/Invalid question text or skills|Invalid .*option|Invalid choice/);
+  }
+ }
+});
+test('question registry keeps legitimate multiline Swedish and joined emoji',()=>{
+ for(const kind of ['single-choice','ordering','multi-select']){
+  const q=question(kind,'👨‍👩‍👧 berättar','Ett annat svar');
+  q.prompt='Läs detta först.\nVälj sedan svaret 👨‍👩‍👧';
+  q.stimulus='En familj 👨‍👩‍👧 pratar om djur.';
+  assert.equal(register(q).present(q.ref).prompt,q.prompt);
+ }
+});
+test('numeric questions cannot bypass the shared display-text validation',()=>{
+ const q={
+  ref:{bankId:'sample-bank',id:'numeric-one',revision:1},
+  prompt:'Vad blir svaret?',skillIds:['arithmetic'],
+  responseSpec:{kind:'numeric'},
+  assessmentSpec:{kind:'numeric-exact',expected:42}
+ };
+ assert.equal(register(q).resolve(q.ref).prompt,q.prompt);
+ q.stimulus='En osynlig\u202e beskrivning';
+ assert.throws(()=>register(q),/Invalid question text or skills/);
+});

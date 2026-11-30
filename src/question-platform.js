@@ -11,7 +11,12 @@
   const ID=/^[a-z][a-z0-9-]{1,95}$/;
   const obj=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
   const validId=value=>typeof value==='string'&&ID.test(value);
-  const validText=value=>typeof value==='string'&&value.trim().length>0;
+  // Authoring validation must be as strict as the public/protected projector;
+  // other registered consumers can present() directly without that wrapper.
+  // Preserve multiline text and U+200D for legitimate joined emoji.
+  const INVISIBLE=/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u00ad\u061c\u180e\u200b-\u200c\u200e-\u200f\u2028-\u202e\u2060\u2066-\u2069\ufeff]/u;
+  const validText=value=>typeof value==='string'&&
+    value.trim().length>0&&value.length<=4000&&!INVISIBLE.test(value);
   const assert=(condition,message)=>{if(!condition)throw new Error(message);};
   function distinctOptionLabels(options){
     const labels=options.map(option=>option.label.normalize('NFC')
@@ -143,7 +148,10 @@
         ref.revision>=1,'Invalid question reference');
       if(expectedBank!==undefined)assert(ref.bankId===expectedBank&&ref.id===expectedId,
         'Question escaped its bank: '+expectedBank+'/'+expectedId);
-      assert(validText(question.prompt)&&Array.isArray(question.skillIds)&&question.skillIds.length>0&&
+      assert(validText(question.prompt)&&
+        (question.stimulus===undefined||question.stimulus===null||
+         validText(question.stimulus))&&
+        Array.isArray(question.skillIds)&&question.skillIds.length>0&&
         question.skillIds.every(validId),'Invalid question text or skills');
       assert(obj(question.responseSpec)&&obj(question.assessmentSpec),'Missing response/assessment specification');
       const evaluator=evaluators.get(question.responseSpec.kind);
