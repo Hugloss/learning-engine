@@ -266,3 +266,24 @@ test('stored corrupt sessions remain visible despite spoofed validation helpers'
  valid[Symbol.iterator]=function*(){throw Error('custom iterator invoked')};
  assert.equal((await start({...clean(),sessions:valid})).status,'started');
 });
+
+test('valid stored issued-ID histories are normalized before future collision checks',async()=>{
+ const choice='choice-'+('a'.repeat(32)),instance='B'.repeat(32);
+ const choices=[choice],instances=[instance];
+ let choiceIteratorCalls=0,instanceIncludesCalls=0;
+ choices[Symbol.iterator]=function*(){
+  choiceIteratorCalls++;yield 'choice-'+('b'.repeat(32));
+ };
+ instances.includes=()=>{instanceIncludesCalls++;return false};
+ const state={...clean(),sessions:[{
+  id:'past-session',phase:'completed',expiresAt:now+60000,
+  issuedChoiceIds:choices,issuedInstanceIds:instances
+ }]};
+ assert.equal((await start(state)).status,'started');
+ const retained=state.sessions.find(row=>row.id==='past-session');
+ assert.deepEqual(retained.issuedChoiceIds,[choice]);
+ assert.deepEqual(retained.issuedInstanceIds,[instance]);
+ assert.equal(Object.hasOwn(retained.issuedChoiceIds,Symbol.iterator),false);
+ assert.equal(Object.hasOwn(retained.issuedInstanceIds,'includes'),false);
+ assert.deepEqual([choiceIteratorCalls,instanceIncludesCalls],[0,0]);
+});
