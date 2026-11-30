@@ -250,9 +250,12 @@
       assert(obj(spec)&&obj(assessment),'Missing response/assessment specification');
       const kind=spec.kind,selectionCount=spec.selectionCount;
       const choiceKind=['single-choice','ordering','multi-select'].includes(kind);
+      const optionError=kind==='single-choice'?'Invalid choice':
+        kind==='ordering'?'Invalid ordering option':
+        'Invalid multi-select option';
       const options=choiceKind&&Array.isArray(spec.options)&&
         spec.options.length>=2&&spec.options.length<=12?
-        physicalOptions(spec.options,'Invalid presentation choices'):null;
+        physicalOptions(spec.options,optionError):null;
       const evaluator=evaluators.get(kind);
       assert(evaluator,'Unsupported response kind: '+kind);
       Assessment.validateDefinition(question);
