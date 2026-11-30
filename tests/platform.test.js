@@ -338,3 +338,20 @@ test('standalone finish is retryable after a failed evidence summary projection'
  assert.equal(round.snapshot().finished,true);
  assert.throws(()=>round.finish(),/Round already finished/);
 });
+
+test('standalone current refuses sparse or malformed private skill inventories',()=>{
+ const {engine,ref}=registry();
+ const badSkills=[[, 'multiplication'],[],['../private'],
+  ['multiplication',null],Array(65).fill('multiplication')];
+ for(const skills of badSkills){
+  const custom={present:(...args)=>({...engine.present(...args),skillIds:skills}),
+   assess:(...args)=>engine.assess(...args)};
+  const session=QuestionSession.create(custom,{mode:'train',
+   refs:[ref],sessionId:'skills-contract'});
+  assert.throws(()=>session.current(),/Invalid question presentation/);
+  assert.equal(session.snapshot().answered,0);
+ }
+ const valid=QuestionSession.create(engine,{mode:'train',refs:[ref],
+  sessionId:'skills-valid'});
+ assert.deepEqual(valid.current().question.skillIds,['multiplication']);
+});
