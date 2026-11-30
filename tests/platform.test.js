@@ -213,3 +213,40 @@ test('bank registration rejects private answer fields embedded in question refs'
   listQuestionIds:()=>[ref.id],getQuestion:()=>base}));
  assert.equal(reg.present(ref).ref.id,ref.id);
 });
+
+
+test('session current projects presentation fields and ignores secret bank extras',()=>{
+ const {engine,ref}=registry();
+ const expected='synthetic-round:0';
+ const custom={present:(questionRef,options)=>({
+  ...engine.present(questionRef,options),instanceId:'forged-instance',
+  ref:{...questionRef,privateAnswer:'hidden-key'},
+  secretAnswers:['hidden-key'],assessmentSpec:{correctOptionId:'hidden-key'},
+  responseSpec:{kind:'single-choice',options:[
+   {id:'public-one',label:'One',correct:true,privateAnswer:'hidden-key'},
+   {id:'public-two',label:'Two',correct:false}]}
+ }),assess:(...args)=>engine.assess(...args),
+ assessDetailed:(...args)=>engine.assessDetailed(...args)};
+ const session=QuestionSession.create(custom,{mode:'train',
+  refs:[ref],sessionId:'synthetic-round'});
+ const shown=session.current().question;
+ assert.equal(shown.instanceId,expected);
+ assert.equal(JSON.stringify(shown).includes('hidden-key'),false);
+ assert.deepEqual(Object.keys(shown.responseSpec),['kind','options']);
+ assert.deepEqual(Object.keys(shown.responseSpec.options[0]),['id','label']);
+ assert.deepEqual(shown.ref,ref);
+ assert.equal(session.answer(42).accepted,true);
+ session.next();
+ const finished=session.finish();
+ assert.equal(finished.evidence[0].instanceId,expected);
+ assert.equal(finished.evidence[0].attemptId,expected);
+});
+test('session presentation refuses sparse choices before a partial current view',()=>{
+ const {engine,ref}=registry();
+ const custom={present:(...args)=>({...engine.present(...args),
+  responseSpec:{kind:'single-choice',options:[{id:'one',label:'One'},,]}}),
+  assess:(...args)=>engine.assess(...args)};
+ const session=QuestionSession.create(custom,{mode:'train',refs:[ref]});
+ assert.throws(()=>session.current(),/Invalid question presentation/);
+ assert.equal(session.snapshot().answered,0);
+});
