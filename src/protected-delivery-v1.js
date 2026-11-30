@@ -70,7 +70,7 @@ function initialState(){
   return {lastClockAt:null,lastRevealAt:null,starts:[],reveals:[],sessions:[]};
 }
 function validEventTimes(events,now){
-  return events.every((time,index)=>Number.isSafeInteger(time)&&
+  return denseArray(events)&&events.every((time,index)=>Number.isSafeInteger(time)&&
     time>=0&&time<=now&&(index===0||events[index-1]<=time));
 }
 function validIssuedIds(values,pattern,maxItems){
@@ -130,8 +130,8 @@ function validStoredPlan(session){
     kinds.reduce((sum,key)=>sum+counts[key],0)===session.answered;
 }
 function cleanState(state,now){
-  assert(isObj(state)&&Array.isArray(state.starts)&&Array.isArray(state.reveals)&&
-    Array.isArray(state.sessions)&&
+  assert(isObj(state)&&denseArray(state.starts)&&denseArray(state.reveals)&&
+    denseArray(state.sessions)&&
     // These ceilings are the maximum permitted configuration across seven
     // days, not an attempt to loosen the per-account rate limits.
     state.starts.length<=24&&state.reveals.length<=3000&&
