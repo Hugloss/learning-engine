@@ -455,7 +455,11 @@ function createProtectedDelivery({
       try{
         const projected=opaquePresentation(presentation.responseSpec);
         optionMap=projected.optionMap;
-        const protectedMedia=(presentation.media||[]).map((image,index)=>({
+        const privateMedia=presentation.media??[];
+        // Do not iterate or copy an unbounded private bank media collection.
+        assert(denseArray(privateMedia)&&privateMedia.length<=6,
+          'unsafe_public_projection');
+        const protectedMedia=privateMedia.map((image,index)=>({
           ...image,id:'image-'+(index+1)
         }));
         packet=toProtectedQuestion({
