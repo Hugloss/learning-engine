@@ -22,3 +22,18 @@ test('a typed evidence observation preserves coarse metadata but never raw respo
  assert.throws(()=>ledger.record({attemptId:'s:2',instanceId:'s:2',
   mode:'train',assessment:result,difficultyBand:'raw text?'}),/difficulty/);
 });
+
+test('rubric evidence cannot exceed the authored 32-criterion limit',()=>{
+ const q={ref:{bankId:'physics',id:'q-criterion',revision:1},
+  responseSpec:{kind:'numeric'},assessmentSpec:{kind:'numeric-exact',expected:42},
+  skillIds:['wave-speed'],reviewStatus:'reviewed'};
+ const result=Assessment.fromEvaluator(q,{status:'correct'},{id:'numeric',revision:1});
+ result.rubricRef={id:'skills',revision:1};
+ result.evaluation.criteria=Array.from({length:33},(_,i)=>({
+  id:'criterion-'+i,level:'correct'
+ }));
+ assert.throws(()=>Assessment.validateResult(result),
+  /Invalid or duplicate assessment evidence criteria/);
+ result.evaluation.criteria.pop();
+ assert.doesNotThrow(()=>Assessment.validateResult(result));
+});
