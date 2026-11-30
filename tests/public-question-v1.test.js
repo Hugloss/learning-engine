@@ -91,3 +91,26 @@ test('image alt text obeys the same safety contract without blocking joined emoj
  assert.equal(result.responseSpec.options.length,2);
  assert.ok(result.prompt.includes('👨‍👩‍👧'));
 });
+
+test('malformed response definitions fail with controlled public-contract errors',()=>{
+ const clean=Public.toPublicQuestion(source(),{sessionId:'session-1'});
+ for(const responseSpec of [null,undefined,[],42]){
+  assert.throws(()=>Public.validatePublicQuestion({...clean,responseSpec}),
+   /Unsupported public answer interaction/);
+ }
+ const malformed=source();
+ malformed.responseSpec.options[0]=null;
+ assert.throws(()=>Public.toPublicQuestion(malformed,{sessionId:'session-1'}),
+  /Duplicate or unsafe public option/);
+});
+
+test('malformed media inputs cannot bypass public projection validation',()=>{
+ for(const media of [null,42,{},'raw']){
+  assert.throws(()=>Public.toPublicQuestion(source(),{
+   sessionId:'session-1',media}),/Invalid public media list/);
+ }
+ for(const item of [null,[],{},'raw']){
+  assert.throws(()=>Public.toPublicQuestion(source(),{
+   sessionId:'session-1',media:[item]}),/Invalid static image asset/);
+ }
+});

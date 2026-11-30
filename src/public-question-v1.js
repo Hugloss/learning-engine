@@ -35,6 +35,9 @@ function validateImage(row){
  return row;
 }
 function validateResponse(response){
+ // Guard the shape before reading .kind: invalid inputs should fail through
+ // the public contract, not produce an accidental null-property TypeError.
+ check(plain(response),'Unsupported public answer interaction');
  check(only(response,response.kind==='multi-select'?
     ['kind','options','selectionCount']:['kind','options'])&&
    ['single-choice','numeric','ordering','multi-select'].includes(response.kind),
@@ -89,11 +92,12 @@ function toPublicQuestion(presentation,{sessionId,media=[]}={}){
  check(plain(presentation)&&plain(presentation.responseSpec),
   'Invalid question presentation');
  const responseSpec=presentation.responseSpec;
+ check(Array.isArray(media),'Invalid public media list');
  const publicResponse={
   kind:responseSpec.kind,
   ...(['single-choice','ordering','multi-select'].includes(responseSpec.kind)?
    {options:Array.isArray(responseSpec.options)?
-    responseSpec.options.map(x=>({id:x.id,label:x.label})):null}:{}),
+    responseSpec.options.map(x=>({id:x?.id,label:x?.label})):null}:{}),
   ...(responseSpec.kind==='multi-select'?
    {selectionCount:responseSpec.selectionCount}:{})
  };
@@ -105,7 +109,7 @@ function toPublicQuestion(presentation,{sessionId,media=[]}={}){
   prompt:presentation.prompt,
   ...(presentation.stimulus==null?{}:{stimulus:presentation.stimulus}),
   responseSpec:publicResponse,
-  media:media.map(item=>({id:item.id,type:item.type,url:item.url,alt:item.alt}))
+  media:media.map(item=>({id:item?.id,type:item?.type,url:item?.url,alt:item?.alt}))
  };
  return validatePublicQuestion(question);
 }
