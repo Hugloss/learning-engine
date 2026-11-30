@@ -352,11 +352,14 @@ function validateActivePacket(session){
     expected.id===current.ref.id&&
     expected.revision===current.ref.revision,
     'storage_unavailable');
+  let pinnedMap=null;
   if(packet.responseSpec.kind==='numeric'){
     assert(current.optionMap===null,'storage_unavailable');
   }else{
     const ids=packet.responseSpec.options.map(option=>option.id);
     const answerMap=current.optionMap;
+    // Read each stored mapping exactly once. A changing getter must not
+    // substitute a new canonical answer after packet validation.
     const canonical=ids.map(id=>answerMap?.[id]);
     assert(isObj(answerMap)&&
       Object.keys(answerMap).length===ids.length&&
@@ -366,11 +369,15 @@ function validateActivePacket(session){
       (session.issuedChoiceIds===undefined||
        ids.every(id=>session.issuedChoiceIds.includes(id))),
       'storage_unavailable');
+    pinnedMap=Object.fromEntries(ids.map((id,index)=>[id,canonical[index]]));
   }
 
   assert(session.issuedInstanceIds===undefined||
     session.issuedInstanceIds.includes(session.current.instanceId),
     'storage_unavailable');
+  // Replace untrusted stored getters only after all stored-provenance checks
+  // have passed, before returning a resumed packet or invoking the grader.
+  if(pinnedMap!==null)current.optionMap=pinnedMap;
   return packet;
  }catch(_){throw reject('storage_unavailable')}
 }

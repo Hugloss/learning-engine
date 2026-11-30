@@ -27,15 +27,16 @@ function fixture({numeric=false,mutate=()=>{}}={}){
  const store={capabilities:{atomicAccountTransactions:true,
   durableAcrossRestarts:true,sharedAcrossWorkers:true},
   async transact(_key,run){return run(state);}};
- let graded=0;
+ let graded=0,lastAnswer;
  const gate=ProtectedDelivery.createProtectedDelivery({
   authenticate:async()=>({tenantId:'synthetic',subjectId:'learner'}),
   bank:{async plan(){throw Error('Not needed for resume');},
    async present(){throw Error('Not needed for resume');},
-   async grade(){graded++;return {status:'correct'};}},
+   async grade({answer}){graded++;lastAnswer=answer;return {status:'correct'};}},
   store,now:()=>1000000
  });
- return {gate,packet,current,state,grades:()=>graded,request:{context:{},sessionId}};
+ return {gate,packet,current,state,grades:()=>graded,
+  lastAnswer:()=>lastAnswer,request:{context:{},sessionId}};
 }
 test('a valid persisted protected packet can be resumed without private metadata',async()=>{
  for(const numeric of [false,true]){
@@ -170,4 +171,24 @@ test('legacy issued-ID history omission cannot permit malformed instance IDs',as
  }});
  await assert.rejects(()=>f.gate.nextQuestion(f.request),
   e=>e.code==='storage_unavailable');
+});
+
+test('validated persisted option getter cannot retarget private grading',async()=>{
+ let reads=0;
+ const f=fixture({mutate:({current})=>{
+  Object.defineProperty(current.optionMap,choiceA,{enumerable:true,
+   configurable:true,get(){
+    reads++;return reads===1?'option-a':'option-b';
+   }});
+ }});
+ const resumed=await f.gate.nextQuestion(f.request);
+ assert.equal(resumed.resumed,true);
+ assert.equal(Object.getOwnPropertyDescriptor(f.current.optionMap,choiceA)
+  .get,undefined,'the stored map is replaced by a plain owned snapshot');
+ const recorded=await f.gate.submitAnswer({...f.request,instanceId,
+  response:choiceA});
+ assert.equal(recorded.status,'recorded');
+ assert.equal(f.lastAnswer(),'option-a');
+ assert.equal(reads,1,'only the original validated getter was invoked');
+ assert.equal(f.grades(),1);
 });
