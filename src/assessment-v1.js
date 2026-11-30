@@ -178,7 +178,7 @@
     };
   }
   function createEvidenceLedger(){
-    const attempts=new Map(),independentInstances=new Set();
+    const attempts=new Map(),independentInstances=new Set(),seenInstances=new Set();
     function record({attemptId,instanceId,mode,assistance='unknown',assessment,
       difficultyBand=null,activityKind=null,observedDay=null}){
       assert(typeof attemptId==='string'&&attemptId.length>0&&attemptId.length<=160&&
@@ -196,7 +196,9 @@
       validateResult(assessment);
       const independent=assessment.outcome==='completed'&&assistance==='none'&&
         ['reviewed','published'].includes(assessment.evidence.reviewStatus);
-      assert(!independent||!independentInstances.has(instanceId),
+      // A hint/reveal on this instance before a purported unassisted
+      // result means the later attempt is not independent either.
+      assert(!independent||!seenInstances.has(instanceId),
         'Duplicate independently qualified question instance');
       const row={
         schemaVersion:EVIDENCE_VERSION,attemptId,instanceId,mode,assistance,
@@ -217,6 +219,7 @@
       };
       const saved=copy(row);
       attempts.set(attemptId,saved);
+      seenInstances.add(instanceId);
       if(independent)independentInstances.add(instanceId);
       return copy(saved);
     }
@@ -227,14 +230,16 @@
         (skillId===null||row.skillIds.includes(skillId)));
       const byOutcome=Object.fromEntries([...new Set(Object.values(STATUS_OUTCOME))].map(x=>[x,0]));
       const byLevel=Object.fromEntries(LEVELS.map(x=>[x,0]));
-      const distinct=new Set(),independentInstances=new Set();
+      const distinct=new Set(),independentInstances=new Set(),seenInstances=new Set();
       let independent=0;
       for(const row of selected){
+        const firstInstance=!seenInstances.has(row.instanceId);
+        seenInstances.add(row.instanceId);
         byOutcome[row.outcome]+=1;
         if(row.evaluation.level!==null)byLevel[row.evaluation.level]+=1;
         if(row.outcome==='completed'&&row.assistance==='none'&&
           ['reviewed','published'].includes(row.reviewStatus)){
-          assert(!independentInstances.has(row.instanceId),
+          assert(firstInstance&&!independentInstances.has(row.instanceId),
             'Duplicate independently qualified question instance');
           independentInstances.add(row.instanceId);
           independent+=1;
