@@ -241,3 +241,26 @@ test('external evidence rejects spoofed or invisible attempt and instance IDs',(
  }
  assert.equal(D.evidenceView({entries:[valid],focus}).qualifiedIndependentAttempts,1);
 });
+
+test('untrusted snapshot IDs cannot reach a private recommendation policy',async()=>{
+ let called=0;
+ const engine=D.createCoordinator({id:'private-policy',revision:1,
+  async recommend(request){called++;return {
+   schemaVersion:D.DECISION_VERSION,policyRef:{id:'private-policy',revision:1},
+   snapshotId:request.snapshotId,focus:request.focus,
+   action:'hold',reasonCode:'no_eligible_question'
+  };}});
+ for(const bad of [' ',' snap','snap ','snap\u202e','snap\u200d',
+  'snap\u0085','snap\u00ad']){
+  await assert.rejects(engine.recommend({entries:[],focus,snapshotId:bad}),
+   /Invalid snapshot identity/);
+ }
+ assert.equal(called,0);
+ const accepted=await engine.recommend({entries:[],focus,snapshotId:'snap:ö'});
+ assert.equal(accepted.action,'hold');
+ assert.equal(called,1);
+ const corrupted={...accepted,snapshotId:'snap\u202e'};
+ assert.throws(()=>D.validateDecision(corrupted,{snapshotId:'snap\u202e',
+  focus,allowedBankIds:['physics'],policyRef:accepted.policyRef}),
+  /Stale or mismatched private policy decision/);
+});
