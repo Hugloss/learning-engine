@@ -66,10 +66,12 @@ test('malformed or duplicate issued-ID histories fail closed on durable state',a
  const bad=[
   {issuedChoiceIds:'not-an-array'},
   {issuedChoiceIds:[choice,choice]},
+  {issuedChoiceIds:[choice,,]}, // hole previously passed Set/every checks
   {issuedChoiceIds:['choice-short']},
   {issuedChoiceIds:Array(1201).fill(choice)},
   {issuedInstanceIds:'not-an-array'},
   {issuedInstanceIds:[instance,instance]},
+  {issuedInstanceIds:[instance,,]},
   {issuedInstanceIds:['malformed']},
   {issuedInstanceIds:Array(101).fill(instance)}
  ];
