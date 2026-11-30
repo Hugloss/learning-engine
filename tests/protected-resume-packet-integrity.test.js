@@ -1,0 +1,86 @@
+'use strict';
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {ProtectedDelivery}=require('../index');
+const sessionId='S'.repeat(43),instanceId='I'.repeat(32);
+const refs=[{bankId:'physics',id:'question-one',revision:1}];
+const choiceA='choice-'+'a'.repeat(32);
+const choiceB='choice-'+'b'.repeat(32);
+function fixture({numeric=false,mutate=()=>{}}={}){
+ const responseSpec=numeric?{kind:'numeric'}:{
+  kind:'single-choice',options:[
+   {id:choiceA,label:'First'},{id:choiceB,label:'Second'}
+  ]
+ };
+ const packet={schemaVersion:'learning-protected-question.v1',
+  sessionId,instanceId,prompt:'Synthetic question?',responseSpec,media:[]};
+ const current={ref:{...refs[0]},instanceId,packet,answered:false,
+  optionMap:numeric?null:{[choiceA]:'option-a',[choiceB]:'option-b'}};
+ const session={id:sessionId,phase:'active',mode:'train',
+  expiresAt:1100000,refs,issued:1,answered:0,current,
+  issuedChoiceIds:numeric?[]:[choiceA,choiceB],
+  issuedInstanceIds:[instanceId]};
+ mutate({packet,current,session});
+ const state={lastClockAt:null,lastRevealAt:null,starts:[],reveals:[],
+  sessions:[session]};
+ const store={capabilities:{atomicAccountTransactions:true,
+  durableAcrossRestarts:true,sharedAcrossWorkers:true},
+  async transact(_key,run){return run(state);}};
+ const gate=ProtectedDelivery.createProtectedDelivery({
+  authenticate:async()=>({tenantId:'synthetic',subjectId:'learner'}),
+  bank:{async plan(){throw Error('Not needed for resume');},
+   async present(){throw Error('Not needed for resume');},
+   async grade(){throw Error('Not needed for resume');}},
+  store,now:()=>1000000
+ });
+ return {gate,packet,current,state,request:{context:{},sessionId}};
+}
+test('a valid persisted protected packet can be resumed without private metadata',async()=>{
+ for(const numeric of [false,true]){
+  const f=fixture({numeric});
+  const resumed=await f.gate.nextQuestion(f.request);
+  assert.equal(resumed.resumed,true);
+  assert.equal(resumed.question.instanceId,instanceId);
+  assert.equal(resumed.question.prompt,'Synthetic question?');
+  assert.equal('ref' in resumed.question,false);
+ }
+});
+test('persisted answers or assessment keys can never leak on resume',async()=>{
+ const f=fixture({mutate:({packet})=>{
+  packet.assessmentSpec={correctOptionId:'secret-answer'};
+ }});
+ await assert.rejects(f.gate.nextQuestion(f.request),
+  error=>error.code==='storage_unavailable');
+});
+test('cross-session or stale instance identities are refused',async()=>{
+ for(const mutate of [
+  ({packet})=>{packet.sessionId='different';},
+  ({packet})=>{packet.instanceId='different';},
+  ({current})=>{current.ref.id='other-question';},
+  ({session})=>{session.issued=0;}
+ ]){
+  const f=fixture({mutate});
+  await assert.rejects(f.gate.nextQuestion(f.request),
+   error=>error.code==='storage_unavailable');
+ }
+});
+test('persisted private option mapping must exactly match public choices',async()=>{
+ for(const mutate of [
+  ({current})=>{delete current.optionMap[choiceA];},
+  ({current})=>{current.optionMap[choiceA]='';},
+  ({current})=>{current.optionMap[choiceA]=42;},
+  ({current})=>{current.optionMap['choice-'+'c'.repeat(32)]='option-c';},
+  ({current})=>{current.optionMap=null;}
+ ]){
+  const f=fixture({mutate});
+  await assert.rejects(f.gate.nextQuestion(f.request),
+   error=>error.code==='storage_unavailable');
+ }
+});
+test('numeric resumption cannot acquire an invented private option map',async()=>{
+ const f=fixture({numeric:true,mutate:({current})=>{
+  current.optionMap={'choice-'+'a'.repeat(32):'option-a'};
+ }});
+ await assert.rejects(f.gate.nextQuestion(f.request),
+  error=>error.code==='storage_unavailable');
+});
