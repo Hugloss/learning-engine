@@ -130,19 +130,24 @@ function toPublicQuestion(presentation,{sessionId,media=[]}={}){
  const responseSpec=presentation.responseSpec;
  // Reject a massive or holey caller collection BEFORE invoking Array.map.
  // Both limits are part of the public v1 envelope contract.
- const denseList=items=>Array.isArray(items)&&
-  Array.from({length:items.length},(_,index)=>
-   Object.hasOwn(items,index)).every(Boolean);
- check(denseList(media)&&media.length<=6,'Invalid public media list');
+ const denseList=items=>{
+  if(!Array.isArray(items))return false;
+  for(let index=0;index<items.length;index++)
+   if(!Object.hasOwn(items,index))return false;
+  return true;
+ };
+ check(Array.isArray(media)&&media.length<=6&&denseList(media),
+  'Invalid public media list');
  if(['single-choice','ordering','multi-select'].includes(responseSpec.kind))
-  check(denseList(responseSpec.options)&&
-   responseSpec.options.length>=2&&responseSpec.options.length<=12,
-   'Invalid public answer options');
+  check(Array.isArray(responseSpec.options)&&
+   responseSpec.options.length>=2&&responseSpec.options.length<=12&&
+   denseList(responseSpec.options),'Invalid public answer options');
  const publicResponse={
   kind:responseSpec.kind,
   ...(['single-choice','ordering','multi-select'].includes(responseSpec.kind)?
    {options:Array.isArray(responseSpec.options)?
-    responseSpec.options.map(x=>({id:x?.id,label:x?.label})):null}:{}),
+    Array.prototype.map.call(responseSpec.options,x=>({
+     id:x?.id,label:x?.label})):null}:{}),
   ...(responseSpec.kind==='multi-select'?
    {selectionCount:responseSpec.selectionCount}:{})
  };
@@ -154,7 +159,8 @@ function toPublicQuestion(presentation,{sessionId,media=[]}={}){
   prompt:presentation.prompt,
   ...(presentation.stimulus==null?{}:{stimulus:presentation.stimulus}),
   responseSpec:publicResponse,
-  media:media.map(item=>({id:item?.id,type:item?.type,url:item?.url,alt:item?.alt}))
+  media:Array.prototype.map.call(media,item=>({
+   id:item?.id,type:item?.type,url:item?.url,alt:item?.alt}))
  };
  return validatePublicQuestion(question);
 }
