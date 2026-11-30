@@ -412,3 +412,31 @@ test('decision evidence captures focus before reading external source getters',(
  assert.equal(view.focus.skillId,'wave-speed');
  assert.equal(view.observedAttempts,0);
 });
+
+test('coordinator keeps the registered private policy implementation pinned',async()=>{
+ let originalCalls=0,replacementCalls=0;
+ const privatePort={id:'registered-private',revision:1,
+  async recommend(request){
+   originalCalls++;
+   assert.equal(this,privatePort,'policy this binding stays compatible');
+   return {schemaVersion:'learning-decision.v1',
+    policyRef:{id:'registered-private',revision:1},
+    snapshotId:request.snapshotId,focus:request.focus,
+    action:'hold',reasonCode:'insufficient_evidence'};
+  }};
+ const coordinator=D.createCoordinator(privatePort);
+ privatePort.recommend=async request=>{
+  replacementCalls++;
+  return {schemaVersion:'learning-decision.v1',
+   policyRef:{id:'registered-private',revision:1},
+   snapshotId:request.snapshotId,focus:request.focus,
+   action:'increase_difficulty',reasonCode:'ready_for_challenge',
+   target:{bankId:'physics',id:'unregistered-choice',revision:1}};
+ };
+ const decision=await coordinator.recommend({
+  entries:[],focus,snapshotId:'pinned-implementation'
+ });
+ assert.equal(decision.action,'hold');
+ assert.equal(decision.policyRef.id,'registered-private');
+ assert.deepEqual([originalCalls,replacementCalls],[1,0]);
+});
