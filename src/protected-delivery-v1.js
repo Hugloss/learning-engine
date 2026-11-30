@@ -199,6 +199,13 @@ function validatePlan(rows,count,bankId){
   assert(unique.size===refs.length,'duplicate_private_question');
   return refs;
 }
+// JS array iteration methods can skip sparse holes. A response must contain
+// an actual selected option at every array index before private grading.
+function denseAnswer(value){
+ if(!Array.isArray(value))return false;
+ for(let i=0;i<value.length;i++)if(!Object.hasOwn(value,i))return false;
+ return true;
+}
 function validateAnswer(answer,spec,maxBytes){
   const kind=spec.kind;
   assert(['single-choice','numeric','ordering','multi-select'].includes(kind),
@@ -214,7 +221,7 @@ function validateAnswer(answer,spec,maxBytes){
        Number.isFinite(Number(answer.trim()))),'invalid_answer');
   }else{
     const expected=kind==='multi-select'?spec.selectionCount:allowed.length;
-    assert(Array.isArray(answer)&&answer.length===expected&&
+    assert(denseAnswer(answer)&&answer.length===expected&&
       new Set(answer).size===expected&&
       answer.every(id=>typeof id==='string'&&allowed.includes(id)),
       'invalid_answer');
