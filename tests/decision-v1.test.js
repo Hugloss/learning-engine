@@ -346,3 +346,30 @@ test('private policy cannot expand caller-owned bank scope during recommendation
  assert.deepEqual(deliveredScope,['physics']);
  assert.deepEqual(mutableScope,['physics','medicine']);
 });
+
+test('private policy cannot relabel trusted focus while recommendation is pending',async()=>{
+ const mutable={bankId:'physics',skillId:'wave-speed'};
+ const port={id:'private-policy',revision:4,
+  async recommend(request){
+   assert.equal(request.focus.skillId,'wave-speed');
+   mutable.skillId='unverified-skill';
+   return {schemaVersion:D.DECISION_VERSION,
+    policyRef:{id:'private-policy',revision:4},
+    snapshotId:request.snapshotId,focus:{...mutable},
+    action:'practice_similar',reasonCode:'needs_reinforcement',
+    target:{bankId:'physics',id:'next-1',revision:1}};
+  }};
+ await assert.rejects(()=>D.createCoordinator(port).recommend({
+  entries:[],focus:mutable,snapshotId:'focus-lock'}),
+  /Decision focus mismatch/);
+ assert.equal(mutable.skillId,'unverified-skill');
+});
+test('focus getters are captured before their values can be validated',async()=>{
+ const focus={bankId:'physics'};
+ let reads=0;
+ Object.defineProperty(focus,'skillId',{enumerable:true,
+  get(){return ++reads===1?'../private':'wave-speed';}});
+ await assert.rejects(()=>D.createCoordinator().recommend({
+  entries:[],focus,snapshotId:'focus-lock'}),
+  /Invalid learning focus|Invalid learning focus/);
+});
