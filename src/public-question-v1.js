@@ -7,7 +7,7 @@ const goodId=x=>typeof x==='string'&&TOKEN.test(x);
 const check=(ok,msg)=>{if(!ok)throw new Error(msg);};
 // Reject invisible control and bidi formatting that can mislead a learner or
 // reviewer. Keep tabs/newlines and U+200D (legitimate joined emoji).
-const INVISIBLE=/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u200b\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/u;
+const INVISIBLE=/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u00ad\u061c\u180e\u200b-\u200c\u200e-\u200f\u2028-\u202e\u2060\u2066-\u2069\ufeff]/u;
 const validText=x=>typeof x==='string'&&x.trim().length>0&&
  x.length<=4000&&!INVISIBLE.test(x);
 const only=(o,keys)=>plain(o)&&Object.keys(o).every(k=>keys.includes(k));
