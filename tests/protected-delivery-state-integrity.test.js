@@ -89,3 +89,30 @@ test('existing persisted sessions without issued-ID history remain compatible',a
  assert.equal(result.status,'started');
  assert.equal(state.sessions.length,2);
 });
+
+test('malformed and duplicate stored session identities fail closed',async()=>{
+ const row={id:'prior-session',expiresAt:now+60000,phase:'completed'};
+ const histories=[
+  [{...row},{...row}],
+  [{...row,id:null}],
+  [{...row,id:''}],
+  [{...row,id:'x'.repeat(129)}],
+  [{...row,expiresAt:'soon'}],
+  [{...row,expiresAt:-1}],
+  [{...row,expiresAt:Number.NaN}]
+ ];
+ for(const sessions of histories){
+  await assert.rejects(()=>start({...clean(),sessions}),
+   error=>error.code==='storage_unavailable');
+ }
+});
+
+test('distinct historical session IDs with valid expiries remain compatible',async()=>{
+ const state={...clean(),sessions:[
+  {id:'previous-one',expiresAt:now+60000,phase:'completed'},
+  {id:'previous-two',expiresAt:now+30000,phase:'completed'}
+ ]};
+ const result=await start(state);
+ assert.equal(result.status,'started');
+ assert.equal(state.sessions.length,3);
+});
