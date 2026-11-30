@@ -77,6 +77,32 @@ test('public and protected projections reject invisible question text and choice
   /public option/);
 });
 
+test('generic question display rejects hidden Unicode in every projected field',()=>{
+ for(const character of ['\u0085','\u009f','\u00ad','\u061c','\u180e',
+  '\u200c','\u2028','\u2029','\u2060']){
+  const prompt=source();prompt.prompt='Display '+character+' text';
+  assert.throws(()=>Public.toPublicQuestion(prompt,{sessionId:'demo-session'}),
+   /Invalid public question envelope/);
+  const option=source();option.responseSpec.options[0].label='Choice '+character+' label';
+  assert.throws(()=>Public.toPublicQuestion(option,{sessionId:'demo-session'}),
+   /Duplicate or unsafe public option/);
+  assert.throws(()=>Public.toPublicQuestion(source(),{sessionId:'demo-session',
+   media:[{id:'image-1',type:'image',url:'./assets/example.png',
+    alt:'Diagram '+character+' caption'}]}),/Invalid static image/);
+  const protectedPacket={
+   schemaVersion:'learning-protected-question.v1',sessionId:'demo-session',
+   instanceId:'instance',prompt:'Text '+character+' prompt',
+   responseSpec:{kind:'single-choice',options:[
+    {id:'choice-'+'a'.repeat(32),label:'First'},
+    {id:'choice-'+'b'.repeat(32),label:'Second'}]}
+  };
+  assert.throws(()=>Public.validateProtectedQuestion(protectedPacket),
+   /Invalid protected question envelope/);
+ }
+ const good=source();good.prompt='A teacher 👩‍🏫 explains\nclearly';
+ assert.doesNotThrow(()=>Public.toPublicQuestion(good,{sessionId:'demo-session'}));
+});
+
 test('image alt text obeys the same safety contract without blocking joined emoji',()=>{
  const bad=source();
  assert.throws(()=>Public.toPublicQuestion(bad,{sessionId:'session-1',
