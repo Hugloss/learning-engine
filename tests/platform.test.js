@@ -276,3 +276,23 @@ test('session refs reject extra private fields before any question is presented'
  round.next();
  assert.deepEqual(round.finish().outcomes[0].ref,ref);
 });
+
+test('standalone session IDs must also be valid evidence instance keys',()=>{
+ const {engine,ref}=registry();
+ let reads=0;
+ const tracked={present:(...args)=>{reads++;return engine.present(...args)},
+  assess:(...args)=>engine.assess(...args)};
+ for(const invalid of [' leading','trailing ',
+  'direction'+String.fromCharCode(0x202e),
+  'joiner'+String.fromCharCode(0x200d),
+  'control'+String.fromCharCode(0x85),
+  'soft'+String.fromCharCode(0xad)]){
+  assert.throws(()=>QuestionSession.create(tracked,{mode:'train',
+   refs:[ref],sessionId:invalid}),/Invalid session ID/);
+ }
+ assert.equal(reads,0,'invalid identity must not present private questions');
+ const valid=QuestionSession.create(tracked,{mode:'train',
+  refs:[ref],sessionId:'class:ö-lesson'});
+ assert.equal(valid.current().question.instanceId,'class:ö-lesson:0');
+ assert.equal(reads,1);
+});
