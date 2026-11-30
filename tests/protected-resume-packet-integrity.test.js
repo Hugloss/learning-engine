@@ -181,12 +181,14 @@ test('validated persisted option getter cannot retarget private grading',async()
     reads++;return reads===1?'option-a':'option-b';
    }});
  }});
+ const resumed=await f.gate.nextQuestion(f.request);
+ assert.equal(resumed.resumed,true);
+ assert.equal(Object.getOwnPropertyDescriptor(f.current.optionMap,choiceA)
+  .get,undefined,'the stored map is replaced by a plain owned snapshot');
  const recorded=await f.gate.submitAnswer({...f.request,instanceId,
   response:choiceA});
  assert.equal(recorded.status,'recorded');
  assert.equal(f.lastAnswer(),'option-a');
- assert.equal(reads,1,'one validated canonical identity read per option');
+ assert.equal(reads,1,'only the original validated getter was invoked');
  assert.equal(f.grades(),1);
- assert.equal(Object.getOwnPropertyDescriptor(f.current.optionMap,choiceA)
-  .get,undefined,'the stored map is replaced by a plain owned snapshot');
 });
