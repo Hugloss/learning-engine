@@ -177,8 +177,13 @@
     function next(){
       if(finished||index>=rounds.length)throw new Error('Round has finished');
       if(rounds[index].grade===null)throw new Error('Answer the question before continuing');
+      // Validate the next presentation before committing navigation. A
+      // temporarily invalid bank packet must not silently skip a question or
+      // leave an unanswerable current round after a failed next() call.
+      const previous=index;
       index+=1;
-      return current();
+      try{return current()}
+      catch(error){index=previous;throw error}
     }
     function finish(){
       if(finished)throw new Error('Round already finished');
