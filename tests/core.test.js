@@ -37,3 +37,25 @@ test('rubric evidence cannot exceed the authored 32-criterion limit',()=>{
  result.evaluation.criteria.pop();
  assert.doesNotThrow(()=>Assessment.validateResult(result));
 });
+
+
+test('the evidence ledger refuses to report the same instance as two independent attempts',()=>{
+ const question={ref:{bankId:'physics',id:'q-repeat',revision:1},
+  responseSpec:{kind:'numeric'},assessmentSpec:{kind:'numeric-exact',expected:42},
+  skillIds:['wave-speed'],reviewStatus:'reviewed'};
+ const result=Assessment.fromEvaluator(question,{status:'correct'},{id:'numeric',revision:1});
+ const record=(ledger,attemptId,assistance)=>ledger.record({
+  attemptId,instanceId:'instance-one',mode:'train',assistance,assessment:result
+ });
+ const invalid=Assessment.createEvidenceLedger();
+ record(invalid,'attempt-one','none');
+ record(invalid,'attempt-two','none');
+ assert.throws(()=>invalid.report({bankId:'physics',skillId:'wave-speed'}),
+  /Duplicate independently qualified question instance/);
+ const legitimate=Assessment.createEvidenceLedger();
+ record(legitimate,'attempt-one','none');
+ record(legitimate,'attempt-two','retry');
+ const report=legitimate.report({bankId:'physics',skillId:'wave-speed'});
+ assert.equal(report.total,2);
+ assert.equal(report.qualifiedIndependentAttempts,1);
+});

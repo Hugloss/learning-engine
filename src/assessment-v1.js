@@ -221,13 +221,16 @@
         (skillId===null||row.skillIds.includes(skillId)));
       const byOutcome=Object.fromEntries([...new Set(Object.values(STATUS_OUTCOME))].map(x=>[x,0]));
       const byLevel=Object.fromEntries(LEVELS.map(x=>[x,0]));
-      const distinct=new Set();
+      const distinct=new Set(),independentInstances=new Set();
       let independent=0;
       for(const row of selected){
         byOutcome[row.outcome]+=1;
         if(row.evaluation.level!==null)byLevel[row.evaluation.level]+=1;
         if(row.outcome==='completed'&&row.assistance==='none'&&
           ['reviewed','published'].includes(row.reviewStatus)){
+          assert(!independentInstances.has(row.instanceId),
+            'Duplicate independently qualified question instance');
+          independentInstances.add(row.instanceId);
           independent+=1;
           distinct.add(row.questionRef.bankId+'/'+row.questionRef.id);
         }

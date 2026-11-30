@@ -202,3 +202,18 @@ test('duplicate and oversized rubric observations cannot inflate criterion needs
  assert.equal(view.criterionNeeds.understanding,1);
  assert.equal(view.criterionNeeds.clarity,1);
 });
+
+
+test('independent evidence cannot replay one issued instance with another attempt ID',()=>{
+ const store=ledger();
+ add(store,'first','correct',{instanceId:'same-issue'});
+ add(store,'second','correct',{instanceId:'same-issue'});
+ assert.throws(()=>D.evidenceView({entries:store.entries(),focus}),
+  /Duplicate independently qualified question instance/);
+ const rows=store.entries();
+ rows[1].assistance='retry';
+ const safe=D.evidenceView({entries:rows,focus});
+ assert.equal(safe.observedAttempts,2);
+ assert.equal(safe.qualifiedIndependentAttempts,1);
+ assert.equal(safe.byAssistance.retry,1);
+});
