@@ -50,6 +50,20 @@
     }
     return rows;
   }
+  function physicalChoiceIds(value){
+    // Client selections and authored keys are bounded ordered arrays. Never
+    // use an injected iterator/every/some to decide whether an attempt
+    // qualifies or whether a stored correct-order definition is complete.
+    if(!Array.isArray(value)||value.length>12)return null;
+    const ids=[];
+    for(let i=0;i<value.length;i++){
+      const slot=Object.getOwnPropertyDescriptor(value,i);
+      if(!slot||!Object.hasOwn(slot,'value')||
+         typeof slot.value!=='string')return null;
+      ids.push(slot.value);
+    }
+    return ids;
+  }
   function distinctOptionLabels(options){
     const labels=options.map(option=>option.label.normalize('NFC')
       .toLocaleLowerCase('sv-SE').trim().replace(/\s+/gu,' '));
@@ -94,19 +108,21 @@
           ids.add(option.id);
         }
         assert(distinctOptionLabels(options),'Duplicate ordering option label');
-        const expected=question.assessmentSpec.correctOrder;
-        assert(question.assessmentSpec.kind==='ordering'&&denseArray(expected)&&
+        const expected=physicalChoiceIds(question.assessmentSpec.correctOrder);
+        assert(question.assessmentSpec.kind==='ordering'&&expected&&
           expected.length===options.length&&new Set(expected).size===ids.size&&
           expected.every(id=>ids.has(id)),'Invalid ordering answer');
       },
       grade(question,response){
-        const expected=question.assessmentSpec.correctOrder;
+        const expected=physicalChoiceIds(question.assessmentSpec.correctOrder);
+        const selected=physicalChoiceIds(response);
         const ids=new Set(physicalOptions(question.responseSpec.options,
           'Invalid ordering option').map(row=>row.id));
-        if(!denseArray(response)||response.length!==expected.length||
-          new Set(response).size!==expected.length||response.some(id=>!ids.has(id)))
-          return {status:'invalid'};
-        return {status:response.every((id,index)=>id===expected[index])?'correct':'incorrect'};
+        if(!expected||!selected||selected.length!==expected.length||
+          new Set(selected).size!==expected.length||
+          selected.some(id=>!ids.has(id)))return {status:'invalid'};
+        return {status:selected.every((id,index)=>id===expected[index])?
+          'correct':'incorrect'};
       }
     };
   }
@@ -127,22 +143,24 @@
           ids.add(row.id);
         }
         assert(distinctOptionLabels(options),'Duplicate multi-select option label');
-        const count=spec.selectionCount,expected=question.assessmentSpec.correctOptionIds;
+        const count=spec.selectionCount,
+          expected=physicalChoiceIds(question.assessmentSpec.correctOptionIds);
         assert(question.assessmentSpec.kind==='multi-select'&&
           Number.isSafeInteger(count)&&count>=1&&count<options.length&&
-          denseArray(expected)&&expected.length===count&&
+          expected&&expected.length===count&&
           new Set(expected).size===count&&expected.every(id=>ids.has(id)),
           'Invalid multi-select answer definition');
       },
       grade(question,response){
-        const spec=question.responseSpec,expected=question.assessmentSpec.correctOptionIds;
+        const spec=question.responseSpec,
+          expected=physicalChoiceIds(question.assessmentSpec.correctOptionIds),
+          submitted=physicalChoiceIds(response);
         const ids=new Set(physicalOptions(spec.options,
           'Invalid multi-select option').map(row=>row.id));
-        if(!denseArray(response)||response.length!==spec.selectionCount||
-          new Set(response).size!==response.length||
-          response.some(id=>typeof id!=='string'||!ids.has(id)))
-          return {status:'invalid'};
-        const selected=new Set(response);
+        if(!expected||!submitted||submitted.length!==spec.selectionCount||
+          new Set(submitted).size!==submitted.length||
+          submitted.some(id=>!ids.has(id)))return {status:'invalid'};
+        const selected=new Set(submitted);
         return {status:expected.every(id=>selected.has(id))?'correct':'incorrect'};
       }
     };
