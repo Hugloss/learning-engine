@@ -258,6 +258,13 @@ function validateActivePacket(session){
  try{
   const current=session.current;
   const packet=validateProtectedQuestion(current.packet);
+  // A corrupted retry counter must never expand the allowed answer budget.
+  // Ten is the maximum supported configured limit, not a per-session reset.
+  assert(Number.isSafeInteger(current.invalidSubmissions)&&
+    current.invalidSubmissions>=0&&current.invalidSubmissions<=10&&
+    typeof current.instanceId==='string'&&
+    /^[A-Za-z0-9_-]{32}$/.test(current.instanceId),
+    'storage_unavailable');
   const expected=session.refs?.[session.issued-1];
   assert(packet.sessionId===session.id&&
     packet.instanceId===current.instanceId&&

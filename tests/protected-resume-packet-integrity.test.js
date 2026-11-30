@@ -142,3 +142,32 @@ test('valid persisted question can be submitted without first calling resume',as
   assert.equal(f.state.sessions[0].phase,'completed');
  }
 });
+
+
+test('persisted invalid-attempt counters cannot weaken answer budgets',async()=>{
+ for(const mutate of [
+  ({current})=>{current.invalidSubmissions=-1;},
+  ({current})=>{current.invalidSubmissions=0.5;},
+  ({current})=>{current.invalidSubmissions=Number.NaN;},
+  ({current})=>{current.invalidSubmissions=11;},
+  ({current})=>{delete current.invalidSubmissions;},
+  ({current})=>{current.invalidSubmissions=null;}
+ ]){
+  const f=fixture({mutate});
+  await assert.rejects(()=>f.gate.nextQuestion(f.request),
+   e=>e.code==='storage_unavailable');
+  await assert.rejects(()=>f.gate.submitAnswer({...f.request,instanceId,
+   response:choiceA}),e=>e.code==='storage_unavailable');
+  assert.equal(f.grades(),0);
+  assert.equal(f.state.sessions[0].answered,0);
+ }
+});
+test('legacy issued-ID history omission cannot permit malformed instance IDs',async()=>{
+ const f=fixture({mutate:({packet,current,session})=>{
+  current.instanceId='short';
+  packet.instanceId='short';
+  delete session.issuedInstanceIds;
+ }});
+ await assert.rejects(()=>f.gate.nextQuestion(f.request),
+  e=>e.code==='storage_unavailable');
+});
