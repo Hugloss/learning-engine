@@ -308,3 +308,24 @@ test('validated persisted question plans retain only captured reference fields',
   undefined,'validated plan is no longer caller-owned');
  assert.equal(reads,1,'original plan getter was read once');
 });
+
+test('validated persisted results cannot change after score counter admission',async()=>{
+ const state=clean();
+ let reads=0;
+ const source={incorrect:0,partial:0,'needs-review':0,ungraded:0};
+ Object.defineProperty(source,'correct',{enumerable:true,
+  configurable:true,get(){
+   reads++;return reads===1?1:99;
+  }});
+ state.sessions=[{id:'historical-session',phase:'completed',
+  expiresAt:now+60000,mode:'train',
+  refs:[{bankId:'physics',id:'question-one',revision:1}],
+  issued:1,answered:1,current:null,counts:source}];
+ const started=await start(state);
+ assert.equal(started.status,'started');
+ const historical=state.sessions.find(row=>row.id==='historical-session');
+ assert.equal(historical.counts.correct,1);
+ assert.equal(reads,1,'original score counter getter read only once');
+ assert.equal(Object.getOwnPropertyDescriptor(historical.counts,'correct').get,
+  undefined,'stored score counters are no longer adapter-owned');
+});
