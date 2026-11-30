@@ -16,6 +16,10 @@
   const ID=/^[a-z][a-z0-9-]{1,95}$/;
   const object=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
   const validId=value=>typeof value==='string'&&ID.test(value);
+  const validRef=ref=>object(ref)&&Object.keys(ref).length===3&&
+    Object.hasOwn(ref,'bankId')&&Object.hasOwn(ref,'id')&&
+    Object.hasOwn(ref,'revision')&&validId(ref.bankId)&&validId(ref.id)&&
+    Number.isSafeInteger(ref.revision)&&ref.revision>=1;
   const assert=(ok,message)=>{if(!ok)throw new Error(message);};
   const copy=value=>JSON.parse(JSON.stringify(value));
 
@@ -35,6 +39,7 @@
   function validateDefinition(question){
     assert(object(question)&&object(question.ref)&&object(question.assessmentSpec),
       'Missing assessment definition');
+    assert(validRef(question.ref),'Invalid assessment question reference');
     const spec=question.assessmentSpec;
     if(spec.policyId!==undefined)assert(validId(spec.policyId),'Invalid assessment policy ID');
     if(spec.policyRevision!==undefined)
@@ -101,9 +106,7 @@
   }
   function validateResult(result){
     assert(object(result)&&result.schemaVersion===SCHEMA_VERSION&&
-      object(result.questionRef)&&validId(result.questionRef.bankId)&&
-      validId(result.questionRef.id)&&Number.isSafeInteger(result.questionRef.revision)&&
-      result.questionRef.revision>0,'Invalid assessment result reference');
+      validRef(result.questionRef),'Invalid assessment result reference');
     assert(Object.hasOwn(STATUS_OUTCOME,result.status)&&
       result.outcome===STATUS_OUTCOME[result.status]&&
       object(result.evaluation),'Invalid assessment outcome');
@@ -158,7 +161,8 @@
       schemaVersion:SCHEMA_VERSION,
       status:raw.status,
       outcome:STATUS_OUTCOME[raw.status],
-      questionRef:{...question.ref},
+      questionRef:{bankId:question.ref.bankId,id:question.ref.id,
+        revision:question.ref.revision},
       assessmentRef:{
         bankId:question.ref.bankId,
         id:spec.policyId||question.ref.id,
