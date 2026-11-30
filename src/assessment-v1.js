@@ -16,6 +16,10 @@
   const ID=/^[a-z][a-z0-9-]{1,95}$/;
   const object=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
   const validId=value=>typeof value==='string'&&ID.test(value);
+  // A validated assessment must be safe to serialize. Never carry extra
+  // proprietary fields through detailed evaluator or evidence ports.
+  const onlyKeys=(row,allowed)=>object(row)&&
+    Object.keys(row).every(key=>allowed.includes(key));
   const validRef=ref=>object(ref)&&Object.keys(ref).length===3&&
     Object.hasOwn(ref,'bankId')&&Object.hasOwn(ref,'id')&&
     Object.hasOwn(ref,'revision')&&validId(ref.bankId)&&validId(ref.id)&&
@@ -105,17 +109,22 @@
     return criteria;
   }
   function validateResult(result){
-    assert(object(result)&&result.schemaVersion===SCHEMA_VERSION&&
+    assert(onlyKeys(result,['schemaVersion','status','outcome','questionRef',
+      'assessmentRef','rubricRef','evaluator','evaluation','evidence'])&&
+      result.schemaVersion===SCHEMA_VERSION&&
       validRef(result.questionRef),'Invalid assessment result reference');
     assert(Object.hasOwn(STATUS_OUTCOME,result.status)&&
       result.outcome===STATUS_OUTCOME[result.status]&&
-      object(result.evaluation),'Invalid assessment outcome');
+      onlyKeys(result.evaluation,['level','criteria','reason']),'Invalid assessment outcome');
     const checkedLevel=levelFor(result.status,result.evaluation.level);
     assert(result.evaluation.level===checkedLevel,
       'Missing or inconsistent assessment grade field');
     const criteria=result.evaluation.criteria;
-    assert(denseArray(criteria)&&criteria.length<=32&&criteria.every(row=>object(row)&&validId(row.id)&&
-      LEVELS.includes(row.level))&&
+    assert(denseArray(criteria)&&criteria.length<=32&&criteria.every(row=>
+      onlyKeys(row,['id','level','reason'])&&validId(row.id)&&
+      LEVELS.includes(row.level)&&
+      (row.reason===undefined||(typeof row.reason==='string'&&
+       row.reason.trim()&&row.reason.length<=500)))&&
       new Set(criteria.map(row=>row.id)).size===criteria.length,
       'Invalid or duplicate assessment evidence criteria');
     assert((result.outcome==='completed'||criteria.length===0)&&
@@ -123,23 +132,23 @@
         (result.outcome==='completed'&&criteria.length>0)),
       'Rubric evidence missing or present for an unassessed result');
     if(result.rubricRef!==undefined)
-      assert(object(result.rubricRef)&&validId(result.rubricRef.id)&&
+      assert(onlyKeys(result.rubricRef,['id','revision'])&&
+        Object.hasOwn(result.rubricRef,'id')&&Object.hasOwn(result.rubricRef,'revision')&&
+        validId(result.rubricRef.id)&&
         Number.isSafeInteger(result.rubricRef.revision)&&result.rubricRef.revision>0,
         'Invalid rubric revision reference');
     if(result.evaluation.reason!==undefined)
       assert(typeof result.evaluation.reason==='string'&&
         result.evaluation.reason.trim()&&result.evaluation.reason.length<=500,
         'Invalid assessment explanation');
-    assert(object(result.assessmentRef)&&validId(result.assessmentRef.bankId)&&
-      validId(result.assessmentRef.id)&&
-      Number.isSafeInteger(result.assessmentRef.revision)&&
-      result.assessmentRef.revision>0&&
+    assert(validRef(result.assessmentRef)&&
       result.assessmentRef.bankId===result.questionRef.bankId&&
-      object(result.evaluator)&&
+      onlyKeys(result.evaluator,['id','revision','source'])&&
       validId(result.evaluator.id)&&Number.isSafeInteger(result.evaluator.revision)&&
       result.evaluator.revision>0&&
       ['deterministic','plugin'].includes(result.evaluator.source)&&
-      object(result.evidence)&&denseArray(result.evidence.skillIds)&&
+      onlyKeys(result.evidence,['skillIds','reviewStatus'])&&
+      denseArray(result.evidence.skillIds)&&
       result.evidence.skillIds.length>0&&result.evidence.skillIds.length<=64&&
       result.evidence.skillIds.every(validId)&&
       typeof result.evidence.reviewStatus==='string'&&
