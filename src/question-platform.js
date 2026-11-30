@@ -235,7 +235,7 @@
       const evaluator=evaluators.get(question.responseSpec.kind);
       const raw=evaluator.grade(question,response);
       const kind=question.responseSpec.kind;
-      const builtin=['single-choice','numeric','ordering'].includes(kind);
+      const builtin=['single-choice','numeric','ordering','multi-select'].includes(kind);
       return Assessment.fromEvaluator(question,raw,{
         id:evaluator.id||kind,revision:evaluator.revision||1,
         source:builtin?'deterministic':'plugin'
