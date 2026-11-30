@@ -117,7 +117,9 @@ function validateRef(ref,bankId){
 function validatePlan(rows,count,bankId){
   assert(Array.isArray(rows)&&rows.length===count,'invalid_private_plan');
   const refs=rows.map(row=>validateRef(row,bankId));
-  const unique=new Set(refs.map(row=>row.bankId+'/'+row.id+'/'+row.revision));
+  // An updated revision is still the same learning question. Do not allow
+  // two versions of one canonical ID to masquerade as independent items.
+  const unique=new Set(refs.map(row=>row.bankId+'/'+row.id));
   assert(unique.size===refs.length,'duplicate_private_question');
   return refs;
 }
