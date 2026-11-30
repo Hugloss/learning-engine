@@ -520,3 +520,40 @@ test('oversized private images fail before mapping and leave question retryable'
  assert.equal(issued.progress.issued,1);
  assert.equal(issued.question.responseSpec.options.length,2);
 });
+
+test('untrusted store and bank error codes are never exposed to callers',async()=>{
+ const auth=async()=>({tenantId:'school',subjectId:'learner'});
+ const suppliedError=code=>{
+  const error=new Error('PRIVATE database or bank detail: password');
+  error.code=code;
+  return error;
+ };
+ const store={
+  developmentOnly:true,
+  async transact(){throw suppliedError('SQLITE_PRIVATE_TABLE_DETAIL')}
+ };
+ const simpleBank={
+  async plan(){return [{bankId:'physics',id:'question-1',revision:1}]},
+  async present(){return {prompt:'Synthetic prompt',responseSpec:{kind:'numeric'}}},
+  async grade(){return {status:'correct'}}
+ };
+ const delivery=Delivery.createProtectedDelivery({
+  authenticate:auth,bank:simpleBank,store,now:()=>1000000,
+  allowInMemoryForTests:true
+ });
+ await assert.rejects(delivery.createSession({
+  context:{},bankId:'physics',requestedCount:1
+ }),error=>error.code==='service_unavailable'&&
+  !error.message.includes('PRIVATE')&&!error.message.includes('SQLITE'));
+ const bank={...simpleBank,async plan(){
+  throw suppliedError('unauthorized');
+ }};
+ const healthy=Delivery.createProtectedDelivery({
+  authenticate:auth,bank,store:Delivery.createInMemoryStore(),
+  now:()=>1000000,allowInMemoryForTests:true
+ });
+ await assert.rejects(healthy.createSession({
+  context:{},bankId:'physics',requestedCount:1
+ }),error=>error.code==='private_bank_unavailable'&&
+  !error.message.includes('PRIVATE')&&!error.message.includes('password'));
+});

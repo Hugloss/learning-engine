@@ -20,8 +20,12 @@ const defaults=Object.freeze({
 const validToken=value=>typeof value==='string'&&ID.test(value);
 const isObj=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
 const clone=value=>structuredClone(value);
+// Only errors created by this module are safe to expose as protocol codes.
+// Untrusted bank and store adapters may attach arbitrary .code properties.
+const INTERNAL_FAILURES=new WeakSet();
 function reject(code,retryAfterMs=0){
   const error=new Error('Protected question delivery rejected: '+code);
+  INTERNAL_FAILURES.add(error);
   error.code=code;
   if(retryAfterMs>0)error.retryAfterMs=Math.ceil(retryAfterMs);
   return error;
@@ -372,8 +376,10 @@ function createProtectedDelivery({
         return callback(state,currentTime,identity);
       });
     }catch(error){
-      if(error&&typeof error.code==='string')throw error;
-      // Never echo a database, authentication or private bank exception.
+      if(error&&typeof error==='object'&&INTERNAL_FAILURES.has(error))
+        throw error;
+      // An adapter-supplied .code is NOT a trusted service error.
+      // Never echo database, authentication or private bank exceptions.
       throw reject('service_unavailable');
     }
   }
@@ -399,8 +405,9 @@ function createProtectedDelivery({
         refs=validatePlan(await bank.plan({
           identity,bankId,requestedCount,mode
         }),requestedCount,bankId);
-      }catch(error){
-        if(error&&error.code==='unauthorized')throw error;
+      }catch(_){
+        // A bank adapter must not be able to spoof an internal unauthorized
+        // error by adding {code:'unauthorized'} to a private exception.
         throw reject('private_bank_unavailable');
       }
       const token=randomBytes(32).toString('base64url');
