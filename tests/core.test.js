@@ -95,3 +95,24 @@ test('an assisted first attempt cannot later masquerade as independent',()=>{
  assert.equal(ledger.report({bankId:'physics'}).qualifiedIndependentAttempts,0);
  assert.equal(ledger.entries().length,1);
 });
+
+test('attempt and instance IDs reject hidden Unicode before evidence storage',()=>{
+ const q={ref:{bankId:'physics',id:'q-text',revision:1},
+  responseSpec:{kind:'numeric'},assessmentSpec:{kind:'numeric-exact',expected:42},
+  skillIds:['wave-speed'],reviewStatus:'reviewed'};
+ const result=Assessment.fromEvaluator(q,{status:'correct'},
+  {id:'numeric',revision:1});
+ const store=Assessment.createEvidenceLedger();
+ for(const invalid of [' \t ','attempt\u202e','attempt\u200djoiner',
+  'attempt\u0085','attempt\u00ad','attempt\u2066',' attempt','attempt ']){
+  assert.throws(()=>store.record({attemptId:invalid,instanceId:'one',
+   mode:'train',assessment:result}),/Invalid evidence identity/);
+  assert.throws(()=>store.record({attemptId:'safe-'+store.entries().length,
+   instanceId:invalid,mode:'train',assessment:result}),
+   /Invalid evidence identity/);
+  assert.equal(store.entries().length,0);
+ }
+ const accepted=store.record({attemptId:'attempt:ö-one',instanceId:'session:ö',
+  mode:'train',assessment:result});
+ assert.equal(accepted.attemptId,'attempt:ö-one');
+});

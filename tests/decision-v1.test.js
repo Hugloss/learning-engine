@@ -228,3 +228,16 @@ test('policy evidence rejects an unassisted result after a hint on the same inst
  valid[1].assistance='retry';
  assert.equal(D.evidenceView({entries:valid,focus}).qualifiedIndependentAttempts,0);
 });
+
+test('external evidence rejects spoofed or invisible attempt and instance IDs',()=>{
+ const store=ledger();add(store,'control');
+ const valid=store.entries()[0];
+ for(const invalid of [' \t ','attempt\u202e','attempt\u200djoiner',
+  'attempt\u0085','attempt\u00ad','attempt\u2066',' attempt','attempt ']){
+  for(const key of ['attemptId','instanceId']){
+   assert.throws(()=>D.evidenceView({entries:[{...valid,[key]:invalid}],focus}),
+    /Invalid learning evidence/);
+  }
+ }
+ assert.equal(D.evidenceView({entries:[valid],focus}).qualifiedIndependentAttempts,1);
+});

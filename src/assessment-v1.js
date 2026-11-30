@@ -19,6 +19,14 @@
   const assert=(ok,message)=>{if(!ok)throw new Error(message);};
   const copy=value=>JSON.parse(JSON.stringify(value));
 
+  // Attempt/instance IDs are opaque ledger keys, not display strings.
+  // Reject invisible direction controls and delimiter spoofing without changing
+  // historical visible punctuation such as s:1 and valid Swedish letters.
+  const EVIDENCE_ID_CONTROL=/[\u0000-\u001f\u007f-\u009f\u00ad\u061c\u180e\u200b-\u200f\u2028-\u202e\u2060\u2066-\u2069\ufeff]/u;
+  const validEvidenceKey=value=>typeof value==='string'&&
+   value.trim().length>0&&value===value.trim()&&value.length<=160&&
+  !EVIDENCE_ID_CONTROL.test(value);
+
   function validateDefinition(question){
     assert(object(question)&&object(question.ref)&&object(question.assessmentSpec),
       'Missing assessment definition');
@@ -181,8 +189,7 @@
     const attempts=new Map(),seenInstances=new Set();
     function record({attemptId,instanceId,mode,assistance='unknown',assessment,
       difficultyBand=null,activityKind=null,observedDay=null}){
-      assert(typeof attemptId==='string'&&attemptId.length>0&&attemptId.length<=160&&
-        typeof instanceId==='string'&&instanceId.length>0&&instanceId.length<=160&&
+      assert(validEvidenceKey(attemptId)&&validEvidenceKey(instanceId)&&
         validId(mode),'Invalid evidence identity or mode');
       assert(['unknown','none','hint','retry','revealed'].includes(assistance),
         'Invalid assistance observation');
