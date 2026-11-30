@@ -83,7 +83,8 @@ function validateEvidence(row){
 function evidenceView({entries,focus}){
  validateFocus(focus);
  assert(Array.isArray(entries)&&entries.length<=20000,'Invalid evidence population');
- const seen=new Set(),qualified=new Set(),successes=new Set(),days=new Set();
+ const seen=new Set(),qualified=new Set(),successes=new Set(),days=new Set(),
+  independentInstances=new Set();
  const byOutcome=counters(OUTCOMES),byLevel=counters(LEVELS),
   qualifiedByLevel=counters(LEVELS),byAssistance=counters(ASSISTANCE);
  const byDifficulty=Object.create(null),byActivity=Object.create(null),
@@ -105,6 +106,9 @@ function evidenceView({entries,focus}){
   const reviewed=['reviewed','published'].includes(row.reviewStatus);
   if(!reviewed)unreviewed+=1;
   if(!reviewed||row.assistance!=='none'||row.outcome!=='completed')continue;
+  assert(!independentInstances.has(row.instanceId),
+    'Duplicate independently qualified question instance');
+  independentInstances.add(row.instanceId);
   independent+=1;
   qualifiedByLevel[row.evaluation.level]+=1;
   const ref=row.questionRef;
