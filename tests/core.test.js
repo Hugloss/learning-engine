@@ -144,3 +144,24 @@ test('evidence capacity configuration stays inside decision-view limits',()=>{
  assert.doesNotThrow(()=>Assessment.createEvidenceLedger());
  assert.doesNotThrow(()=>Assessment.createEvidenceLedger({maxAttempts:20000}));
 });
+
+
+test('assessment results reject sparse criteria and skill evidence',()=>{
+ const q={ref:{bankId:'physics',id:'sparse-evidence',revision:1},
+  responseSpec:{kind:'numeric'},assessmentSpec:{kind:'numeric-exact',expected:42},
+  skillIds:['arithmetic'],reviewStatus:'reviewed'};
+ const result=Assessment.fromEvaluator(q,{status:'correct'},
+  {id:'numeric',revision:1});
+ const rubric={...result,rubricRef:{id:'rubric',revision:1},
+  evaluation:{...result.evaluation,criteria:[,{id:'criterion',level:'correct'}]}};
+ assert.throws(()=>Assessment.validateResult(rubric),
+  /Invalid or duplicate assessment evidence criteria/);
+ const sparseSkills={...result,evidence:{...result.evidence,skillIds:new Array(1)}};
+ assert.throws(()=>Assessment.validateResult(sparseSkills),
+  /Incomplete assessment provenance/);
+ const manySkills={...result,evidence:{...result.evidence,
+  skillIds:Array.from({length:65},(_,i)=>'skill-'+i)}};
+ assert.throws(()=>Assessment.validateResult(manySkills),
+  /Incomplete assessment provenance/);
+ assert.doesNotThrow(()=>Assessment.validateResult(result));
+});

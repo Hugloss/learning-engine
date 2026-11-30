@@ -28,6 +28,13 @@
     for(let i=0;i<value.length;i++)if(!Object.hasOwn(value,i))return false;
     return true;
   }
+  // Sparse authored IDs and skill lists are incomplete even when `.every`
+  // and `.map` skip their missing array indices.
+  function denseArray(value){
+    if(!Array.isArray(value))return false;
+    for(let i=0;i<value.length;i++)if(!Object.hasOwn(value,i))return false;
+    return true;
+  }
   function distinctOptionLabels(options){
     const labels=options.map(option=>option.label.normalize('NFC')
       .toLocaleLowerCase('sv-SE').trim().replace(/\s+/gu,' '));
@@ -167,8 +174,8 @@
       assert(validText(question.prompt)&&
         (question.stimulus===undefined||question.stimulus===null||
          validText(question.stimulus))&&
-        Array.isArray(question.skillIds)&&question.skillIds.length>0&&
-        question.skillIds.every(validId),'Invalid question text or skills');
+        denseArray(question.skillIds)&&question.skillIds.length>0&&
+        question.skillIds.length<=64&&question.skillIds.every(validId),'Invalid question text or skills');
       assert(obj(question.responseSpec)&&obj(question.assessmentSpec),'Missing response/assessment specification');
       const evaluator=evaluators.get(question.responseSpec.kind);
       assert(evaluator,'Unsupported response kind: '+question.responseSpec.kind);
@@ -186,7 +193,7 @@
         info.revision>=1,'Invalid bank description');
       assert(!banks.has(info.bankId),'Bank already registered: '+info.bankId);
       const ids=bank.listQuestionIds();
-      assert(Array.isArray(ids)&&ids.every(validId)&&new Set(ids).size===ids.length,
+      assert(denseArray(ids)&&ids.every(validId)&&new Set(ids).size===ids.length,
         'Invalid or duplicated question IDs in '+info.bankId);
       for(const id of ids)validateQuestion(bank.getQuestion(id),info.bankId,id);
       banks.set(info.bankId,{bank,info:{...info},ids:[...ids]});

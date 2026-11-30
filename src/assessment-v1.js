@@ -27,6 +27,11 @@
    value.trim().length>0&&value===value.trim()&&value.length<=160&&
   !EVIDENCE_ID_CONTROL.test(value);
 
+  function denseArray(value){
+    if(!Array.isArray(value))return false;
+    for(let i=0;i<value.length;i++)if(!Object.hasOwn(value,i))return false;
+    return true;
+  }
   function validateDefinition(question){
     assert(object(question)&&object(question.ref)&&object(question.assessmentSpec),
       'Missing assessment definition');
@@ -106,7 +111,7 @@
     assert(result.evaluation.level===checkedLevel,
       'Missing or inconsistent assessment grade field');
     const criteria=result.evaluation.criteria;
-    assert(Array.isArray(criteria)&&criteria.length<=32&&criteria.every(row=>object(row)&&validId(row.id)&&
+    assert(denseArray(criteria)&&criteria.length<=32&&criteria.every(row=>object(row)&&validId(row.id)&&
       LEVELS.includes(row.level))&&
       new Set(criteria.map(row=>row.id)).size===criteria.length,
       'Invalid or duplicate assessment evidence criteria');
@@ -131,8 +136,9 @@
       validId(result.evaluator.id)&&Number.isSafeInteger(result.evaluator.revision)&&
       result.evaluator.revision>0&&
       ['deterministic','plugin'].includes(result.evaluator.source)&&
-      object(result.evidence)&&Array.isArray(result.evidence.skillIds)&&
-      result.evidence.skillIds.length>0&&result.evidence.skillIds.every(validId)&&
+      object(result.evidence)&&denseArray(result.evidence.skillIds)&&
+      result.evidence.skillIds.length>0&&result.evidence.skillIds.length<=64&&
+      result.evidence.skillIds.every(validId)&&
       typeof result.evidence.reviewStatus==='string'&&
       result.evidence.reviewStatus.length>0&&result.evidence.reviewStatus.length<=64,
       'Incomplete assessment provenance');
