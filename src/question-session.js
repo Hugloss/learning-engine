@@ -81,24 +81,44 @@
          [...visible.skillIds].some(skill=>typeof skill!=='string'||
            !refId.test(skill)))
         throw new Error('Invalid question presentation');
-      const options=spec.options;
+      const kind=spec.kind,options=spec.options;
+      if((['single-choice','ordering','multi-select'].includes(kind)&&
+          options===undefined)||(kind==='numeric'&&options!==undefined))
+        throw new Error('Invalid question presentation');
+      let exposedOptions=null;
       if(options!==undefined){
-        if(!Array.isArray(options))throw new Error('Invalid question presentation');
+        if(!Array.isArray(options)||options.length<2||options.length>12)
+          throw new Error('Invalid question presentation');
         for(let i=0;i<options.length;i++)
           if(!Object.hasOwn(options,i)||!options[i]||
              typeof options[i]!=='object')
             throw new Error('Invalid question presentation');
+        // Project before validation: source getters must never supply a
+        // different option ID/label after its first successful check.
+        exposedOptions=options.map(o=>({id:o.id,label:o.label}));
+        const seenIds=new Set(),seenLabels=new Set();
+        for(const option of exposedOptions){
+          if(typeof option.id!=='string'||!refId.test(option.id)||
+             !validText(option.label)||seenIds.has(option.id))
+            throw new Error('Invalid question presentation');
+          const label=option.label.normalize('NFC').toLocaleLowerCase('sv-SE')
+            .trim().replace(/\\s+/gu,' ');
+          if(seenLabels.has(label))throw Error('Invalid question presentation');
+          seenIds.add(option.id);seenLabels.add(label);
+        }
       }
+      if(kind==='multi-select'&&(!exposedOptions||
+        !Number.isSafeInteger(spec.selectionCount)||spec.selectionCount<1||
+        spec.selectionCount>=exposedOptions.length))
+        throw new Error('Invalid question presentation');
       return {index,total:rounds.length,answered:row.grade!==null,question:{
         instanceId:row.instanceId,
         ref:{bankId:row.ref.bankId,id:row.ref.id,revision:row.ref.revision},
         skillIds:[...visible.skillIds],prompt:visible.prompt,
         stimulus:visible.stimulus??null,
-        responseSpec:{kind:spec.kind,
-          ...(options===undefined?{}:{options:options.map(o=>({
-            id:o.id,label:o.label
-          }))}),
-          ...(spec.kind==='multi-select'?{selectionCount:spec.selectionCount}:{})}
+        responseSpec:{kind,
+          ...(exposedOptions===null?{}:{options:exposedOptions}),
+          ...(kind==='multi-select'?{selectionCount:spec.selectionCount}:{})}
       }};
     }
     function answer(response,{assistance='unknown'}={}){
