@@ -84,3 +84,29 @@ test('numeric resumption cannot acquire an invented private option map',async()=
  await assert.rejects(f.gate.nextQuestion(f.request),
   error=>error.code==='storage_unavailable');
 });
+
+test('resumed choices must map to distinct private canonical option IDs',async()=>{
+ const f=fixture({mutate:({current})=>{
+  current.optionMap[choiceB]='option-a';
+ }});
+ await assert.rejects(f.gate.nextQuestion(f.request),
+  error=>error.code==='storage_unavailable');
+});
+test('resumed choices must appear in persisted issued-ID history',async()=>{
+ for(const mutate of [
+  ({session})=>{session.issuedChoiceIds=[];},
+  ({session})=>{session.issuedChoiceIds=[choiceA];}
+ ]){
+  const f=fixture({mutate});
+  await assert.rejects(f.gate.nextQuestion(f.request),
+   error=>error.code==='storage_unavailable');
+ }
+});
+test('historical sessions without optional issued-choice history can resume',async()=>{
+ const f=fixture({mutate:({session})=>{
+  delete session.issuedChoiceIds;
+ }});
+ const result=await f.gate.nextQuestion(f.request);
+ assert.equal(result.status,'question');
+ assert.equal(result.resumed,true);
+});
