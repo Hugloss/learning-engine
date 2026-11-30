@@ -190,3 +190,23 @@ test('assessment contracts reject answer-bearing or noncanonical question refere
  assert.throws(()=>Assessment.validateResult(tampered),
   /Invalid assessment result reference/);
 });
+
+
+test('validated assessments refuse hidden evaluator and provenance metadata',()=>{
+ const q={ref:{bankId:'physics',id:'q-secret',revision:1},
+  responseSpec:{kind:'numeric'},assessmentSpec:{kind:'numeric-exact',expected:42},
+  skillIds:['arithmetic'],reviewStatus:'reviewed'};
+ const grade=Assessment.fromEvaluator(q,{status:'correct'},
+  {id:'numeric',revision:1});
+ for(const tampered of [
+  {...grade,privateAnswer:'should-not-serialize'},
+  {...grade,evidence:{...grade.evidence,rawAnswer:'should-not-serialize'}},
+  {...grade,evaluation:{...grade.evaluation,privateRubric:'should-not-serialize'}},
+  {...grade,assessmentRef:{...grade.assessmentRef,privateSecret:'should-not-serialize'}},
+  {...grade,evaluator:{...grade.evaluator,privateKey:'should-not-serialize'}}
+ ]){
+  assert.throws(()=>Assessment.validateResult(tampered),
+   /Invalid assessment|Incomplete assessment provenance/);
+ }
+ assert.doesNotThrow(()=>Assessment.validateResult(grade));
+});
