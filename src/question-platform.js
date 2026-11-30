@@ -113,6 +113,12 @@
   function numericEvaluator(){
     return {
       validate(question){
+        const response=question.responseSpec;
+        // Numeric responses are free-form. Authored answer-choice inventory
+        // or selection counts belong to other kinds and cannot be silently
+        // dropped by the public numeric projection.
+        assert(response.options===undefined&&response.selectionCount===undefined,
+          'Numeric response cannot contain answer options');
         const check=question.assessmentSpec;
         assert(check.kind==='numeric-exact'&&Number.isFinite(check.expected),'Invalid numeric assessment');
         assert(check.tolerance===undefined||
