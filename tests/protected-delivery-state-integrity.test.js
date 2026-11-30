@@ -130,8 +130,18 @@ test('unknown persisted session phases cannot bypass active-session accounting',
 
 test('a prior active session still prevents starting a second session',async()=>{
  const state={...clean(),sessions:[{
-  id:'prior-session',expiresAt:now+60000,phase:'active'
+  id:'prior-session',expiresAt:now+60000,phase:'active',mode:'train',
+  refs:[{bankId:'physics',id:'existing-question',revision:1}],
+  issued:0,answered:0,current:null,
+  counts:{correct:0,incorrect:0,partial:0,'needs-review':0,ungraded:0}
  }]};
  await assert.rejects(()=>start(state),
   error=>error.code==='active_session_exists');
+});
+test('an active session missing its stored private plan fails closed',async()=>{
+ const state={...clean(),sessions:[{
+  id:'prior-session',expiresAt:now+60000,phase:'active'
+ }]};
+ await assert.rejects(()=>start(state),
+  error=>error.code==='storage_unavailable');
 });
