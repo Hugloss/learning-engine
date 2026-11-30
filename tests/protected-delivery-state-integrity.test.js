@@ -239,3 +239,30 @@ test('persisted issued-ID inventories reject forged iterators and every methods'
   ...compact,issuedChoiceIds:valid
  }]})).status,'started');
 });
+
+test('stored session arrays cannot hide active sessions with custom methods',async()=>{
+ const active={id:'prior-active-session',phase:'active',expiresAt:now+60000,
+  mode:'train',refs:[{bankId:'physics',id:'question-one',revision:1}],
+  current:null,issued:0,answered:0,
+  counts:{correct:0,incorrect:0,partial:0,'needs-review':0,ungraded:0}};
+ const sessions=[active];
+ let every=0,filter=0,some=0,iterator=0;
+ sessions.every=()=>{every++;return true};
+ sessions.filter=()=>{filter++;return []};
+ sessions.some=()=>{some++;return false};
+ sessions[Symbol.iterator]=function*(){iterator++};
+ await assert.rejects(()=>start({...clean(),sessions}),
+  error=>error.code==='active_session_exists');
+ assert.deepEqual([every,filter,some,iterator],[0,0,0,0]);
+});
+test('stored corrupt sessions remain visible despite spoofed validation helpers',async()=>{
+ const sessions=[{id:'old',phase:'unknown',expiresAt:now+60000}];
+ sessions.every=()=>true;sessions.filter=()=>[];
+ await assert.rejects(()=>start({...clean(),sessions}),
+  error=>error.code==='storage_unavailable');
+ const valid=[{id:'old',phase:'completed',expiresAt:now+60000}];
+ valid.every=()=>{throw Error('custom every invoked')};
+ valid.filter=()=>{throw Error('custom filter invoked')};
+ valid[Symbol.iterator]=function*(){throw Error('custom iterator invoked')};
+ assert.equal((await start({...clean(),sessions:valid})).status,'started');
+});
