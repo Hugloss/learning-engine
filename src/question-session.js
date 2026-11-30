@@ -102,7 +102,7 @@
              !validText(option.label)||seenIds.has(option.id))
             throw new Error('Invalid question presentation');
           const label=option.label.normalize('NFC').toLocaleLowerCase('sv-SE')
-            .trim().replace(/\\s+/gu,' ');
+            .trim().replace(/\s+/gu,' ');
           if(seenLabels.has(label))throw Error('Invalid question presentation');
           seenIds.add(option.id);seenLabels.add(label);
         }
