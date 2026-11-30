@@ -161,6 +161,16 @@ function cleanState(state,now){
     // days, not an attempt to loosen the per-account rate limits.
     state.starts.length<=24&&state.reveals.length<=3000&&
     state.sessions.length<=168,'storage_unavailable');
+  // Own the bounded physical record arrays before running validation,
+  // pruning or future session-admission checks. Stored array methods and
+  // iterators are not authorization or quota authorities.
+  function capture(items){
+    const rows=[];
+    for(let index=0;index<items.length;index++)rows.push(items[index]);
+    return rows;
+  }
+  const starts=capture(state.starts),reveals=capture(state.reveals),
+    sessions=capture(state.sessions);
   assert((state.lastClockAt===null||Number.isSafeInteger(state.lastClockAt)&&
     state.lastClockAt>=0)&&
     (state.lastRevealAt===null||Number.isSafeInteger(state.lastRevealAt)&&
@@ -170,7 +180,7 @@ function cleanState(state,now){
   // Quota events are trusted accounting records, not optional hints. Do not
   // silently delete invalid/future/unsorted history and open another session.
   const sessionIds=new Set();
-  assert(state.sessions.every(session=>isObj(session)&&
+  assert(sessions.every(session=>isObj(session)&&
     typeof session.id==='string'&&session.id.length>0&&
     session.id.length<=128&&!sessionIds.has(session.id)&&
     Number.isSafeInteger(session.expiresAt)&&session.expiresAt>=0&&
@@ -180,21 +190,21 @@ function cleanState(state,now){
     (sessionIds.add(session.id),true)&&
     validIssuedIds(session.issuedChoiceIds,/^choice-[a-f0-9]{32}$/,1200)&&
     validIssuedIds(session.issuedInstanceIds,/^[A-Za-z0-9_-]{32}$/,100))&&
-    validEventTimes(state.starts,now)&&validEventTimes(state.reveals,now)&&
-    (state.starts.length===0&&state.reveals.length===0||
+    validEventTimes(starts,now)&&validEventTimes(reveals,now)&&
+    (starts.length===0&&reveals.length===0||
       state.lastClockAt!==null)&&
     (state.lastRevealAt===null||
       state.lastClockAt!==null&&state.lastRevealAt<=state.lastClockAt&&
        state.lastRevealAt<=now)&&
-    (state.reveals.length===0||
-      state.lastRevealAt===state.reveals.at(-1)),
+    (reveals.length===0||
+      state.lastRevealAt===reveals.at(-1)),
     'storage_unavailable');
   state.lastClockAt=now;
   // Keep the validated physical quota history; a stored .filter method is
   // not allowed to erase previously admitted accounting events.
-  state.starts=Array.prototype.filter.call(state.starts,t=>t>now-DAY);
-  state.reveals=Array.prototype.filter.call(state.reveals,t=>t>now-DAY);
-  state.sessions=state.sessions.filter(s=>s.expiresAt>now);
+  state.starts=starts.filter(t=>t>now-DAY);
+  state.reveals=reveals.filter(t=>t>now-DAY);
+  state.sessions=sessions.filter(s=>s.expiresAt>now);
 }
 function safeProgress(session){
   return {requested:session.refs.length,issued:session.issued,
