@@ -76,7 +76,7 @@ function validEventTimes(events,now){
 function validIssuedIds(values,pattern,maxItems){
   // Missing history is supported for older persisted sessions. Once
   // recorded, a malformed or duplicated history is never silently reset.
-  return values===undefined||Array.isArray(values)&&values.length<=maxItems&&
+  return values===undefined||denseArray(values)&&values.length<=maxItems&&
     new Set(values).size===values.length&&values.every(value=>
       typeof value==='string'&&pattern.test(value));
 }
