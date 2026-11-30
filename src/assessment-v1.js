@@ -178,7 +178,7 @@
     };
   }
   function createEvidenceLedger(){
-    const attempts=new Map(),independentInstances=new Set(),seenInstances=new Set();
+    const attempts=new Map(),seenInstances=new Set();
     function record({attemptId,instanceId,mode,assistance='unknown',assessment,
       difficultyBand=null,activityKind=null,observedDay=null}){
       assert(typeof attemptId==='string'&&attemptId.length>0&&attemptId.length<=160&&
@@ -220,7 +220,6 @@
       const saved=copy(row);
       attempts.set(attemptId,saved);
       seenInstances.add(instanceId);
-      if(independent)independentInstances.add(instanceId);
       return copy(saved);
     }
     function entries(){return [...attempts.values()].map(copy);}
