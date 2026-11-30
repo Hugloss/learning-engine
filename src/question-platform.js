@@ -273,8 +273,9 @@
             selectionCount>=1&&selectionCount<options.length,
             'Invalid question presentation');
       }
+      const reviewStatus=question.reviewStatus||'unspecified';
       return {question,ref,prompt,stimulus:stimulus??null,
-        skillIds,kind,selectionCount,options};
+        skillIds,reviewStatus,kind,selectionCount,options};
     }
     function register(bank){
       assert(bank&&typeof bank.describe==='function'&&typeof bank.listQuestionIds==='function'&&
@@ -368,13 +369,23 @@
     }
     function assessDetailed(ref,response){
       const checked=canonicalRef(ref);
-      const {question,kind,skillIds}=resolveChecked(checked);
+      const {question,kind,skillIds,reviewStatus}=resolveChecked(checked);
       const evaluator=evaluators.get(kind);
+      // Only a captured version of the authored rubric/policy reference may
+      // qualify a completed attempt. A custom grader must never promote a
+      // draft to reviewed or rewrite its assessment revision after grading.
+      let assessmentSpec;
+      try{assessmentSpec=JSON.parse(JSON.stringify(question.assessmentSpec))}
+      catch(_){throw new Error('Invalid assessment definition snapshot')}
       const raw=evaluator.grade(question,response);
       const builtin=['single-choice','numeric','ordering','multi-select'].includes(kind);
-      // A custom evaluator can mutate its input while grading. Detailed
-      // assessment provenance must retain canonical question and skills.
-      return Assessment.fromEvaluator({...question,ref:checked,skillIds},raw,{
+      // Use only the fields required by the versioned assessment contract.
+      // Spreading the entire bank question here would invoke arbitrary
+      // private getters and copy unrelated authored answer metadata.
+      return Assessment.fromEvaluator({
+        ref:checked,responseSpec:{kind},assessmentSpec,
+        skillIds,reviewStatus
+      },raw,{
         id:evaluator.id||kind,revision:evaluator.revision||1,
         source:builtin?'deterministic':'plugin'
       });
