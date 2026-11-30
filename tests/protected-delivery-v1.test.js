@@ -460,3 +460,27 @@ test('a nominal production store without declared cross-worker durability is rej
   }
  }),errorCode('non_durable_store'));
 });
+
+
+test('authenticated identity controls fail before account storage or private bank access',async()=>{
+ for(const identity of [
+  {tenantId:'  ',subjectId:'learner'},
+  {tenantId:'school',subjectId:'   '},
+  {tenantId:'school\u202e',subjectId:'learner'},
+  {tenantId:'school',subjectId:'learner\u200dsecret'},
+  {tenantId:'school\u0085',subjectId:'learner'},
+  {tenantId:'school',subjectId:'learner\u00ad'},
+  {tenantId:'school\u061c',subjectId:'learner'}
+ ]){
+  let accessed=0;
+  const gate=Delivery.createProtectedDelivery({
+   authenticate:async()=>identity,
+   store:{developmentOnly:true,async transact(){accessed++;throw Error('storage');}},
+   bank:{async plan(){accessed++;return []},async present(){},async grade(){}},
+   allowInMemoryForTests:true,now:()=>1000000
+  });
+  await assert.rejects(gate.createSession({context:{},bankId:'physics',
+   requestedCount:1}),e=>e.code==='unauthorized');
+  assert.equal(accessed,0,'untrusted identity reached the account store');
+ }
+});
