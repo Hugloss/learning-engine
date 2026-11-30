@@ -47,7 +47,7 @@ Keep `question-platform` and `question-session` APIs compatible with the legacy 
 
 The package has a **server-only protected-delivery contract**, but this repo is NOT the production authenticated service. A real integrator must provide an independently audited, trusted user identity and full transactional account store, with coordinated per-user quotas across workers and restarts.
 
-- Session creation may request up to 100 questions but must not return a question list or answer inventory. Only one opaque question instance may be released at a time under server-controlled cooldown/quotas.
+- Session creation may request up to 100 questions but must not return a question list or answer inventory. The private plan must contain distinct bank-scoped question IDs; two revisions of the same ID are not independent questions in a single session. Only one opaque question instance may be released at a time under server-controlled cooldown/quotas.
 - An early re-request cannot get a different question by refreshing. Invalid attempts must not advance the bank cursor or leak the correct answer.
 - One-at-a-time pacing limits **bulk automated harvesting**; it cannot guarantee that a legitimate user never records a revealed question, or stop distributed abuse across many accounts.
 - Every HTTP endpoint must reauthenticate and authorize against the actual bank/account, not trust a client-supplied ID, timestamp, quota or snapshot claim.
