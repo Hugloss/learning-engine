@@ -204,7 +204,7 @@ function createCoordinator(policyPort=null){
   assert(['completed','in-progress','aborted'].includes(sessionStatus),
    'Invalid session state');
   const banks=allowedBankIds===null?[focus.bankId]:allowedBankIds;
-  assert(Array.isArray(banks)&&banks.length>0&&banks.length<=20&&
+  assert(denseArray(banks,20)&&banks.length>0&&
    banks.every(isToken)&&new Set(banks).size===banks.length&&
    banks.includes(focus.bankId),'Invalid allowed-bank scope');
   // Never invoke a private policy before an examination is finished.
