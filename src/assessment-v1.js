@@ -190,10 +190,19 @@
     return validateResult(result);
   }
   function summarize(results){
-    assert(Array.isArray(results),'Invalid assessment summary');
+    assert(Array.isArray(results)&&results.length<=20000,
+      'Invalid assessment summary');
     const byOutcome=Object.fromEntries([...new Set(Object.values(STATUS_OUTCOME))].map(x=>[x,0]));
     const byLevel=Object.fromEntries(LEVELS.map(x=>[x,0]));
-    for(const row of results){
+    // Aggregates must reflect the actual physical result list. A custom
+    // iterator can otherwise count twice as many grades as results.length,
+    // and a changing grader getter can rewrite a validated outcome.
+    for(let i=0;i<results.length;i++){
+      const slot=Object.getOwnPropertyDescriptor(results,i);
+      assert(slot&&Object.hasOwn(slot,'value'),'Invalid assessment summary');
+      let row;
+      try{row=copy(slot.value)}
+      catch(_){throw new Error('Invalid assessment summary')}
       validateResult(row);
       byOutcome[row.outcome]+=1;
       if(row.evaluation.level!==null)byLevel[row.evaluation.level]+=1;
