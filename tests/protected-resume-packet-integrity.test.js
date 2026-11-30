@@ -18,6 +18,7 @@ function fixture({numeric=false,mutate=()=>{}}={}){
   optionMap:numeric?null:{[choiceA]:'option-a',[choiceB]:'option-b'}};
  const session={id:sessionId,phase:'active',mode:'train',
   expiresAt:1100000,refs,issued:1,answered:0,current,
+  counts:{correct:0,incorrect:0,partial:0,'needs-review':0,ungraded:0},
   issuedChoiceIds:numeric?[]:[choiceA,choiceB],
   issuedInstanceIds:[instanceId]};
  mutate({packet,current,session});
