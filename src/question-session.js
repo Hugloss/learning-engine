@@ -18,6 +18,19 @@
     // with an unanswerable later round. Check every slot before presentation.
     for(let i=0;i<refs.length;i++)if(!Object.hasOwn(refs,i))
       throw new Error('Invalid round size');
+    // Never copy untrusted/private properties from a plan reference into
+    // snapshots, final outcomes or assessment provenance.
+    const refId=/^[a-z][a-z0-9-]{1,95}$/;
+    for(const ref of refs){
+      if(!ref||typeof ref!=='object'||Array.isArray(ref)||
+         Object.keys(ref).length!==3||
+         !Object.hasOwn(ref,'bankId')||!Object.hasOwn(ref,'id')||
+         !Object.hasOwn(ref,'revision')||
+         typeof ref.bankId!=='string'||!refId.test(ref.bankId)||
+         typeof ref.id!=='string'||!refId.test(ref.id)||
+         !Number.isSafeInteger(ref.revision)||ref.revision<1)
+        throw new Error('Invalid question reference');
+    }
     // In a sealed test, replaying the same canonical question with a
     // different revision or seed does not create independent evidence.
     // Training may intentionally repeat questions; preserve that behavior.
