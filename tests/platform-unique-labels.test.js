@@ -72,3 +72,18 @@ test('numeric questions cannot bypass the shared display-text validation',()=>{
  q.stimulus='En osynlig\u202e beskrivning';
  assert.throws(()=>register(q),/Invalid question text or skills/);
 });
+
+test('authored joiners require genuine emoji context',()=>{
+ for(const kind of ['single-choice','ordering','multi-select']){
+  for(const field of ['prompt','stimulus','label']){
+   const q=question(kind,'Första svar','Andra svar');
+   if(field==='prompt')q.prompt='Frågan\u200Där här?';
+   if(field==='stimulus')q.stimulus='En\u200Dosynlig uppdelning';
+   if(field==='label')q.responseSpec.options[1].label='Andra\u200Dsvar';
+   assert.throws(()=>register(q),/Invalid question text or skills|Invalid .*option|Invalid choice/);
+  }
+  const q=question(kind,'👩🏽‍💻 arbetar','❤️‍🔥 lyser');
+  q.prompt='👨‍👩‍👧 beskriver en familj';
+  assert.equal(register(q).present(q.ref).prompt,q.prompt);
+ }
+});

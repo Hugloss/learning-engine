@@ -193,3 +193,19 @@ test('protected question projections also reject normalized duplicate choices',(
  const accepted=Public.toProtectedQuestion(q,{sessionId:'session-1'});
  assert.equal(accepted.responseSpec.options.length,2);
 });
+
+test('public projection rejects disguised text joiners but accepts joined emoji',()=>{
+ for(const field of ['prompt','stimulus','label','alt']){
+  const q=source();
+  const media=[{id:'picture',type:'image',url:'./assets/example.png',alt:'Bild'}];
+  if(field==='prompt')q.prompt='En\u200Dfråga';
+  if(field==='stimulus')q.stimulus='En\u200Dsituation';
+  if(field==='label')q.responseSpec.options[0].label='Svar\u200Dtext';
+  if(field==='alt')media[0].alt='Ett\u200Ddiagram';
+  assert.throws(()=>Public.toPublicQuestion(q,{sessionId:'demo',media}),
+   /public question envelope|public stimulus|public option|Invalid static image/);
+ }
+ const q=source();q.prompt='👩🏽‍💻 och 👨‍👩‍👧';
+ q.responseSpec.options[0].label='❤️‍🔥';
+ assert.equal(Public.toPublicQuestion(q,{sessionId:'demo'}).prompt,q.prompt);
+});
