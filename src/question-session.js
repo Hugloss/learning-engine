@@ -71,13 +71,18 @@
         // The injected presenter receives its own copy, never the canonical
         // reference held for grading, session evidence and final outcomes.
         visible:registry.present({...ref},{seed:(seed+index)>>>0,instanceId}),
-        grade:null,assessment:null,assistance:'unknown'};
+        grade:null,assessment:null,assistance:'unknown',publicPacket:null};
     });
     let index=0;
     let finished=false;
     function current(){
       if(finished||index>=rounds.length)return null;
       const row=rounds[index];
+      // A learner who revisits this round must see exactly the same approved
+      // question. Never reread private bank getters after first presentation.
+      if(row.publicPacket!==null)
+        return {index,total:rounds.length,answered:row.grade!==null,
+          question:JSON.parse(JSON.stringify(row.publicPacket))};
       // Only presentation-contract fields reach callers. An injected bank
       // presenter cannot append answer keys or forge the issued instance ID.
       const visible=row.visible,spec=visible?.responseSpec;
@@ -140,14 +145,20 @@
         !Number.isSafeInteger(selectionCount)||selectionCount<1||
         selectionCount>=exposedOptions.length))
         throw new Error('Invalid question presentation');
-      return {index,total:rounds.length,answered:row.grade!==null,question:{
+      const question={
         instanceId:row.instanceId,
         ref:{bankId:row.ref.bankId,id:row.ref.id,revision:row.ref.revision},
         skillIds,prompt,stimulus:stimulus??null,
         responseSpec:{kind,
           ...(exposedOptions===null?{}:{options:exposedOptions}),
           ...(kind==='multi-select'?{selectionCount}:{})}
-      }};
+      };
+      // Commit the presentation only after all of its visible fields pass
+      // validation. Return a detached copy so callers cannot mutate the
+      // saved packet by editing the question they received.
+      row.publicPacket=JSON.parse(JSON.stringify(question));
+      return {index,total:rounds.length,answered:row.grade!==null,
+        question:JSON.parse(JSON.stringify(row.publicPacket))};
     }
     function answer(response,{assistance='unknown'}={}){
       if(finished||index>=rounds.length)throw new Error('Round has finished');
