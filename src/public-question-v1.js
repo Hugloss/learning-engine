@@ -11,6 +11,13 @@ const INVISIBLE=/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u00ad\u061
 const validText=x=>typeof x==='string'&&x.trim().length>0&&
  x.length<=4000&&!INVISIBLE.test(x);
 const only=(o,keys)=>plain(o)&&Object.keys(o).every(k=>keys.includes(k));
+const SECRET_URL_KEYS=new Set([
+ 'access_token','api_key','apikey','authorization','auth','password',
+ 'secret','token','signature','sig','x-amz-signature','x-amz-credential',
+ 'x-amz-security-token','x-goog-signature','x-goog-credential',
+ 'auth_token','authtoken','session_token','client_secret',
+ 'access_key_id','awsaccesskeyid','x-api-key'
+]);
 function validateRef(ref){
  check(only(ref,['bankId','id','revision'])&&goodId(ref.bankId)&&
    goodId(ref.id)&&Number.isSafeInteger(ref.revision)&&ref.revision>=1,
@@ -25,7 +32,15 @@ function validateImage(row){
  if(row.url.startsWith('https://')){
   let url;
   try{url=new URL(row.url)}catch(_){throw new Error('Invalid image URL')}
-  check(url.protocol==='https:'&&!url.username&&!url.password&&!url.hash,
+  // A public image locator is never a private-media capability or a link
+  // to a local service. URLs are not independent publisher/rights evidence.
+  const host=url.hostname.toLowerCase().replace(/\\.$/,'');
+  check(url.protocol==='https:'&&!url.username&&!url.password&&!url.hash&&
+    !url.port&&host.includes('.')&&
+    host!=='localhost'&&!host.endsWith('.localhost')&&
+    !host.endsWith('.local')&&!host.endsWith('.internal')&&
+    !/^(?:\\d+\\.){3}\\d+$/.test(host)&&!host.includes(':')&&
+    [...url.searchParams.keys()].every(k=>!SECRET_URL_KEYS.has(k.toLowerCase())),
     'Unsafe static image URL');
  }else{
   check(/^(?:\.\/|\/(?!\/))[A-Za-z0-9_.\/-]+$/.test(row.url)&&
