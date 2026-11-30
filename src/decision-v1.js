@@ -23,6 +23,13 @@ const copy=x=>JSON.parse(JSON.stringify(x));
 const onlyKeys=(o,keys)=>isObject(o)&&Object.keys(o).every(k=>keys.includes(k));
 const counters=keys=>Object.fromEntries(keys.map(k=>[k,0]));
 
+// Attempt/instance IDs are opaque ledger keys, not display strings.
+// Reject invisible direction controls and delimiter spoofing without changing
+// historical visible punctuation such as s:1 and valid Swedish letters.
+const EVIDENCE_ID_CONTROL=/[\u0000-\u001f\u007f-\u009f\u00ad\u061c\u180e\u200b-\u200f\u2028-\u202e\u2060\u2066-\u2069\ufeff]/u;
+const validEvidenceKey=value=>typeof value==='string'&&
+ value.trim().length>0&&value.length<=160&&!EVIDENCE_ID_CONTROL.test(value);
+
 function validateRef(ref){
  assert(onlyKeys(ref,['bankId','id','revision'])&&isToken(ref.bankId)&&
   isToken(ref.id)&&Number.isSafeInteger(ref.revision)&&ref.revision>=1,
@@ -36,9 +43,7 @@ function validateFocus(focus){
 }
 function validateEvidence(row){
  assert(isObject(row)&&row.schemaVersion===EVIDENCE_VERSION&&
-  typeof row.attemptId==='string'&&row.attemptId.length>0&&
-  row.attemptId.length<=160&&typeof row.instanceId==='string'&&
-  row.instanceId.length>0&&row.instanceId.length<=160&&
+  validEvidenceKey(row.attemptId)&&validEvidenceKey(row.instanceId)&&
   isToken(row.mode)&&ASSISTANCE.includes(row.assistance)&&
   Array.isArray(row.skillIds)&&row.skillIds.length>0&&
   row.skillIds.every(isToken)&&typeof row.reviewStatus==='string'&&
