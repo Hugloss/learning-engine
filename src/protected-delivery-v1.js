@@ -4,7 +4,7 @@
  */
 'use strict';
 const {randomBytes,randomInt}=require('node:crypto');
-const {toProtectedQuestion}=require('./public-question-v1');
+const {toProtectedQuestion,validateProtectedQuestion}=require('./public-question-v1');
 const ID=/^[a-z][a-z0-9-]{1,95}$/;
 const HOUR=60*60*1000, DAY=24*HOUR;
 const defaults=Object.freeze({
@@ -314,9 +314,37 @@ function createProtectedDelivery({
       const session=findSession(state,sessionId,at);
       if(session.phase==='completed')
         return {status:'completed',progress:safeProgress(session)};
-      if(session.current&&!session.current.answered)
-        return {status:'question',question:clone(session.current.packet),
-          progress:safeProgress(session),resumed:true};
+      if(session.current&&!session.current.answered){
+        // The stored packet is not a browser trust boundary. A corrupted or
+        // mismatched persisted packet must never be replayed to a learner.
+        try{
+          const current=session.current;
+          const packet=validateProtectedQuestion(current.packet);
+          const expected=session.refs?.[session.issued-1];
+          assert(packet.sessionId===session.id&&
+            packet.instanceId===current.instanceId&&
+            isObj(expected)&&isObj(current.ref)&&
+            expected.bankId===current.ref.bankId&&
+            expected.id===current.ref.id&&
+            expected.revision===current.ref.revision,
+            'storage_unavailable');
+          if(packet.responseSpec.kind==='numeric'){
+            assert(current.optionMap===null,'storage_unavailable');
+          }else{
+            const ids=packet.responseSpec.options.map(option=>option.id);
+            const answerMap=current.optionMap;
+            assert(isObj(answerMap)&&
+              Object.keys(answerMap).length===ids.length&&
+              ids.every(id=>typeof answerMap[id]==='string'&&
+                validToken(answerMap[id])),
+              'storage_unavailable');
+          }
+          return {status:'question',question:clone(packet),
+            progress:safeProgress(session),resumed:true};
+        }catch(_){
+          throw reject('storage_unavailable');
+        }
+      }
       assert(session.issued<session.refs.length,'invalid_session_state');
       elapsedGate(state,at,settings);
       const ref=session.refs[session.issued];
