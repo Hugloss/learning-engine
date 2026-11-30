@@ -21,31 +21,38 @@
     if(!['train','test'].includes(mode))throw new Error('Unsupported game mode');
     if(!Array.isArray(refs)||refs.length===0||refs.length>100)
       throw new Error('Invalid round size');
-    // Array.map skips missing slots, so a sparse plan could create a session
-    // with an unanswerable later round. Check every slot before presentation.
-    for(let i=0;i<refs.length;i++)if(!Object.hasOwn(refs,i))
-      throw new Error('Invalid round size');
-    // Never copy untrusted/private properties from a plan reference into
-    // snapshots, final outcomes or assessment provenance.
+    // Never retain caller-owned references. Their getters or later
+    // mutations could otherwise bind a question's displayed content to a
+    // different canonical identity when registry.present() is called.
     const refId=/^[a-z][a-z0-9-]{1,95}$/;
-    for(const ref of refs){
-      if(!ref||typeof ref!=='object'||Array.isArray(ref)||
-         Object.keys(ref).length!==3||
-         !Object.hasOwn(ref,'bankId')||!Object.hasOwn(ref,'id')||
-         !Object.hasOwn(ref,'revision')||
-         typeof ref.bankId!=='string'||!refId.test(ref.bankId)||
-         typeof ref.id!=='string'||!refId.test(ref.id)||
-         !Number.isSafeInteger(ref.revision)||ref.revision<1)
+    const safeRefs=[];
+    for(let i=0;i<refs.length;i++){
+      const slot=Object.getOwnPropertyDescriptor(refs,i);
+      if(!slot||!Object.hasOwn(slot,'value'))
+        throw new Error('Invalid round size');
+      const original=slot.value;
+      if(!original||typeof original!=='object'||Array.isArray(original)||
+         Object.keys(original).length!==3)
         throw new Error('Invalid question reference');
+      const fields={};
+      for(const field of ['bankId','id','revision']){
+        const descriptor=Object.getOwnPropertyDescriptor(original,field);
+        if(!descriptor||!Object.hasOwn(descriptor,'value'))
+          throw new Error('Invalid question reference');
+        fields[field]=descriptor.value;
+      }
+      if(typeof fields.bankId!=='string'||!refId.test(fields.bankId)||
+         typeof fields.id!=='string'||!refId.test(fields.id)||
+         !Number.isSafeInteger(fields.revision)||fields.revision<1)
+        throw new Error('Invalid question reference');
+      safeRefs.push(Object.freeze(fields));
     }
     // In a sealed test, replaying the same canonical question with a
     // different revision or seed does not create independent evidence.
     // Training may intentionally repeat questions; preserve that behavior.
     if(mode==='test'){
       const seen=new Set();
-      for(const ref of refs){
-        if(!ref||typeof ref.bankId!=='string'||typeof ref.id!=='string')
-          throw new Error('Invalid test question reference');
+      for(const ref of safeRefs){
         const key=ref.bankId+'/'+ref.id;
         if(seen.has(key))throw new Error('Duplicate test question reference');
         seen.add(key);
@@ -58,10 +65,12 @@
     if(typeof sessionId!=='string'||!sessionId||sessionId.length>128||
        sessionId!==sessionId.trim()||unsafeSession.test(sessionId))
       throw new Error('Invalid session ID');
-    const rounds=refs.map((ref,index)=>{
+    const rounds=safeRefs.map((ref,index)=>{
       const instanceId=sessionId+':'+index;
       return {ref:{...ref},instanceId,
-        visible:registry.present(ref,{seed:(seed+index)>>>0,instanceId}),
+        // The injected presenter receives its own copy, never the canonical
+        // reference held for grading, session evidence and final outcomes.
+        visible:registry.present({...ref},{seed:(seed+index)>>>0,instanceId}),
         grade:null,assessment:null,assistance:'unknown'};
     });
     let index=0;
