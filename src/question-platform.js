@@ -13,6 +13,11 @@
   const validId=value=>typeof value==='string'&&ID.test(value);
   const validText=value=>typeof value==='string'&&value.trim().length>0;
   const assert=(condition,message)=>{if(!condition)throw new Error(message);};
+  function distinctOptionLabels(options){
+    const labels=options.map(option=>option.label.normalize('NFC')
+      .toLocaleLowerCase('sv-SE').trim().replace(/\s+/gu,' '));
+    return new Set(labels).size===labels.length;
+  }
 
   function choiceEvaluator(){
     return {
@@ -25,6 +30,7 @@
           assert(!ids.has(option.id),'Duplicate choice ID');
           ids.add(option.id);
         }
+        assert(distinctOptionLabels(options),'Duplicate choice label');
         assert(question.assessmentSpec.kind==='single-choice'&&
           ids.has(question.assessmentSpec.correctOptionId),'Invalid choice answer');
       },
@@ -47,6 +53,7 @@
           assert(!ids.has(option.id),'Duplicate ordering option ID');
           ids.add(option.id);
         }
+        assert(distinctOptionLabels(options),'Duplicate ordering option label');
         const expected=question.assessmentSpec.correctOrder;
         assert(question.assessmentSpec.kind==='ordering'&&Array.isArray(expected)&&
           expected.length===options.length&&new Set(expected).size===ids.size&&
@@ -77,6 +84,7 @@
             !ids.has(row.id),'Invalid multi-select option');
           ids.add(row.id);
         }
+        assert(distinctOptionLabels(options),'Duplicate multi-select option label');
         const count=spec.selectionCount,expected=question.assessmentSpec.correctOptionIds;
         assert(question.assessmentSpec.kind==='multi-select'&&
           Number.isSafeInteger(count)&&count>=1&&count<options.length&&
