@@ -79,3 +79,19 @@ test('same instance may be retried with assistance but not recorded as another i
  assert.deepEqual(ledger.entries().map(item=>item.attemptId),
   ['attempt-first','attempt-hint','attempt-retry']);
 });
+
+test('an assisted first attempt cannot later masquerade as independent',()=>{
+ const question={ref:{bankId:'physics',id:'q-assist',revision:1},
+  responseSpec:{kind:'numeric'},assessmentSpec:{kind:'numeric-exact',expected:42},
+  skillIds:['wave-speed'],reviewStatus:'reviewed'};
+ const grade=Assessment.fromEvaluator(question,{status:'correct'},
+  {id:'numeric',revision:1});
+ const ledger=Assessment.createEvidenceLedger();
+ ledger.record({attemptId:'hint-first',instanceId:'one-issue',mode:'train',
+  assistance:'hint',assessment:grade});
+ assert.throws(()=>ledger.record({attemptId:'none-second',instanceId:'one-issue',
+  mode:'train',assistance:'none',assessment:grade}),
+  /Duplicate independently qualified question instance/);
+ assert.equal(ledger.report({bankId:'physics'}).qualifiedIndependentAttempts,0);
+ assert.equal(ledger.entries().length,1);
+});
