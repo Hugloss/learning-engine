@@ -59,3 +59,35 @@ test('numeric questions have no answer options in a public packet',()=>{
  const packet=Public.toPublicQuestion(q,{sessionId:'s'});
  assert.deepEqual(packet.responseSpec,{kind:'numeric'});
 });
+
+test('public and protected projections reject invisible question text and choices',()=>{
+ for(const field of ['prompt','stimulus','option']){
+  const q=source();
+  if(field==='option')q.responseSpec.options[0].label='Svar\u202e A';
+  else q[field]='Ett exempel\u200b med dold text';
+  assert.throws(()=>Public.toPublicQuestion(q,{sessionId:'session-1'}),
+   /public question envelope|public stimulus|public option/);
+ }
+ const protectedQ=source();
+ protectedQ.responseSpec.options=[
+  {id:'choice-'+'a'.repeat(32),label:'First'},
+  {id:'choice-'+'b'.repeat(32),label:'Second\u2066'}
+ ];
+ assert.throws(()=>Public.toProtectedQuestion(protectedQ,{sessionId:'session-1'}),
+  /public option/);
+});
+
+test('image alt text obeys the same safety contract without blocking joined emoji',()=>{
+ const bad=source();
+ assert.throws(()=>Public.toPublicQuestion(bad,{sessionId:'session-1',
+  media:[{id:'img-1',type:'image',url:'./assets/synthetic.png',
+   alt:'Illustration\u202e'}]}),/Invalid static image/);
+ const q=source();
+ q.prompt='👨‍👩‍👧 lär sig\ntillsammans';
+ q.responseSpec.options[0].label='Ett svar 🦊';
+ const result=Public.toPublicQuestion(q,{sessionId:'session-1',media:[
+  {id:'img-1',type:'image',url:'./assets/synthetic.png',alt:'Familj 👨‍👩‍👧'}
+ ]});
+ assert.equal(result.responseSpec.options.length,2);
+ assert.ok(result.prompt.includes('👨‍👩‍👧'));
+});
