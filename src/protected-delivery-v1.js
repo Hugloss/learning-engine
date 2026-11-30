@@ -229,10 +229,17 @@ function validateAnswer(answer,spec,maxBytes){
        Number.isFinite(Number(answer.trim()))),'invalid_answer');
   }else{
     const expected=kind==='multi-select'?spec.selectionCount:allowed.length;
-    assert(denseArray(answer)&&answer.length===expected&&
-      new Set(answer).size===expected&&
-      answer.every(id=>typeof id==='string'&&allowed.includes(id)),
-      'invalid_answer');
+    assert(denseArray(answer)&&answer.length===expected,'invalid_answer');
+    const captured=[],seen=new Set();
+    // A caller can override Array.iterator, .every or .map; the submitted
+    // own indexed values must be exactly the values later mapped to the bank.
+    for(let index=0;index<expected;index++){
+      const id=answer[index];
+      assert(typeof id==='string'&&allowed.includes(id)&&!seen.has(id),
+        'invalid_answer');
+      seen.add(id);captured.push(id);
+    }
+    answer=captured;
   }
   let size;
   try{size=Buffer.byteLength(JSON.stringify(answer),'utf8')}

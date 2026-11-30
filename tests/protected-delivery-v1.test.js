@@ -629,3 +629,61 @@ test('protected presentation captures canonical option getters exactly once',asy
  assert.equal(gradeAnswer,'option-a');
  assert.equal(reads,1,'grading must use captured canonical ID, not re-read getter');
 });
+
+test('protected ordering binds grading to physical opaque answer entries',async()=>{
+ let answerAtBank,gradeCalls=0;
+ const ref={bankId:'logic',id:'ordered-one',revision:1};
+ const gate=Delivery.createProtectedDelivery({
+  authenticate:async()=>({tenantId:'school',subjectId:'learner'}),
+  bank:{
+   async plan(){return [ref]},
+   async present(){return {prompt:'Order two steps',
+    responseSpec:{kind:'ordering',options:[
+     {id:'step-a',label:'First'},{id:'step-b',label:'Second'}]}}},
+   async grade({answer}){gradeCalls++;answerAtBank=answer;return{status:'correct'}}
+  },store:Delivery.createInMemoryStore(),allowInMemoryForTests:true,
+  now:()=>1000000
+ });
+ const session=await gate.createSession({context:{},bankId:'logic',requestedCount:1});
+ const issued=await gate.nextQuestion({context:{},sessionId:session.sessionId});
+ const physical=issued.question.responseSpec.options.map(option=>option.id);
+ const expectedCanonical=issued.question.responseSpec.options.map(option=>
+  option.label==='First'?'step-a':'step-b');
+ const forged=[...physical];let mapped=0,iterated=0,everyCalled=0;
+ forged.map=()=>{mapped++;return ['private-invented','private-invented']};
+ forged.every=()=>{everyCalled++;return true};
+ forged[Symbol.iterator]=function*(){iterated++;yield 'forged'};
+ const recorded=await gate.submitAnswer({context:{},
+  sessionId:session.sessionId,instanceId:issued.question.instanceId,
+  response:forged});
+ assert.equal(recorded.status,'recorded');
+ assert.deepEqual(answerAtBank,expectedCanonical);
+ assert.equal(gradeCalls,1);
+ assert.deepEqual([mapped,iterated,everyCalled],[0,0,0]);
+});
+test('forged array methods cannot validate physically invalid protected responses',async()=>{
+ let gradeCalls=0;
+ const gate=Delivery.createProtectedDelivery({
+  authenticate:async()=>({tenantId:'school',subjectId:'learner'}),
+  bank:{
+   async plan(){return [{bankId:'logic',id:'ordered-one',revision:1}]},
+   async present(){return {prompt:'Order two steps',
+    responseSpec:{kind:'ordering',options:[
+     {id:'step-a',label:'First'},{id:'step-b',label:'Second'}]}}},
+   async grade(){gradeCalls++;return{status:'correct'}}
+  },store:Delivery.createInMemoryStore(),allowInMemoryForTests:true,
+  now:()=>1000000
+ });
+ const session=await gate.createSession({context:{},bankId:'logic',requestedCount:1});
+ const issued=await gate.nextQuestion({context:{},sessionId:session.sessionId});
+ const ids=issued.question.responseSpec.options.map(option=>option.id);
+ const falseAnswer=['wrong','wrong'];
+ falseAnswer[Symbol.iterator]=function*(){yield ids[0];yield ids[1]};
+ falseAnswer.every=()=>true;
+ falseAnswer.map=()=>['step-a','step-b'];
+ const invalid=await gate.submitAnswer({context:{},
+  sessionId:session.sessionId,instanceId:issued.question.instanceId,
+  response:falseAnswer});
+ assert.equal(invalid.status,'invalid_answer');
+ assert.equal(gradeCalls,0);
+});
