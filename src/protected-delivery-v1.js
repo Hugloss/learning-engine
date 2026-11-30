@@ -86,7 +86,7 @@ function validStoredPlan(session){
   // creation contract instead of trusting mutated refs and progress totals.
   if(session.refs===undefined)return session.phase==='completed';
   const refs=session.refs;
-  if(!Array.isArray(refs)||refs.length<1||
+  if(!denseArray(refs)||refs.length<1||
      refs.length>defaults.maxQuestionsPerSession)return false;
   const bankId=refs[0]?.bankId,seen=new Set();
   if(!validToken(bankId)||!refs.every(ref=>{
@@ -191,7 +191,7 @@ function validateRef(ref,bankId){
   return {bankId:ref.bankId,id:ref.id,revision:ref.revision};
 }
 function validatePlan(rows,count,bankId){
-  assert(Array.isArray(rows)&&rows.length===count,'invalid_private_plan');
+  assert(denseArray(rows)&&rows.length===count,'invalid_private_plan');
   const refs=rows.map(row=>validateRef(row,bankId));
   // An updated revision is still the same learning question. Do not allow
   // two versions of one canonical ID to masquerade as independent items.
@@ -201,7 +201,7 @@ function validatePlan(rows,count,bankId){
 }
 // JS array iteration methods can skip sparse holes. A response must contain
 // an actual selected option at every array index before private grading.
-function denseAnswer(value){
+function denseArray(value){
  if(!Array.isArray(value))return false;
  for(let i=0;i<value.length;i++)if(!Object.hasOwn(value,i))return false;
  return true;
@@ -221,7 +221,7 @@ function validateAnswer(answer,spec,maxBytes){
        Number.isFinite(Number(answer.trim()))),'invalid_answer');
   }else{
     const expected=kind==='multi-select'?spec.selectionCount:allowed.length;
-    assert(denseAnswer(answer)&&answer.length===expected&&
+    assert(denseArray(answer)&&answer.length===expected&&
       new Set(answer).size===expected&&
       answer.every(id=>typeof id==='string'&&allowed.includes(id)),
       'invalid_answer');
