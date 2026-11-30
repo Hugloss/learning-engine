@@ -101,3 +101,49 @@ For documentation-only PRs, inspect links/contracts locally. `[skip ci]` may be 
   unknown IDs before grading, and treat the set as unordered.
   Tests/exams must continue to hide feedback until authorized.
 
+
+
+## Protected boundary lessons from Cycles 106–135
+
+When extending the v1 protected-delivery or generic decision contracts,
+preserve these tested, provider-neutral invariants:
+
+- **Capture authorization before await.** Bank scopes, question plans,
+  focus/skill identity, and private-policy method and revision are part
+  of the original authorized request. Never call a replacement `recommend`
+  method after a coordinator has pinned the policy identity.
+- **Physical array entries are authoritative.** For untrusted bank plans,
+  question options, submitted opaque answers, quota histories and issued
+  identity lists, enforce a small length bound *before* walking, check
+  every own numeric slot, and copy to a plain owned array. Do not rely on
+  overridable `Array.map`, `every`, `filter`, `Symbol.iterator`,
+  custom `constructor[Symbol.species]`, or storage-provided collections.
+- **Validate what is later used.** Protected resume must compare the exact
+  stored current question reference and opaque-to-canonical option map
+  against its authorized plan/issued history, then grade with those
+  captured primitives. Persisted plans, issued ID histories and outcome
+  counters must be detached from getter-backed storage objects after
+  complete validation so later question release or summary cannot retarget
+  a valid decision.
+- **Private adapters never author protocol errors.** Only errors created
+  by this protected-delivery module may propagate their public `code`.
+  Untrusted storage/bank exceptions, even those impersonating
+  `unauthorized`, must be collapsed to safe error codes without
+  copying source messages, secret values or stack traces to clients.
+- **Stored histories remain constraints, not hints.** A malformed old
+  session must not disappear through a custom iterator or filter. Enforce
+  server time, valid state phase, unique session/question/opaque IDs,
+  accountable starts/reveals and exact issued/answered/count totals.
+  Preserve the documented legacy compact **completed** metadata case;
+  do not infer that an active session lacking a plan is safe.
+- **Write regression pairs.** Every new spoof/mutation guard needs an
+  adversarial fixture showing the old failure and a valid authoring/session
+  fixture showing compatible behavior. Favor native `npm test` in real
+  authorized checkouts. Source-exact isolated JS or synthetic browser
+  evidence must be labeled as limited, never a full native/browser pass.
+
+These rules support the reusable public engine only. They are **not**
+authorization to publish a private question bank, activate unreviewed content,
+enable accounts, deploy protected storage, or declare Ordjakten replaced.
+See the checkpoint in `Hugloss/learning-app/MIGRATION.md` for current
+qualification and archival gates.
