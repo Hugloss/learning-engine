@@ -64,6 +64,17 @@
     }
     return ids;
   }
+  function physicalSkillIds(value){
+    if(!Array.isArray(value)||value.length===0||value.length>64)return null;
+    const captured=[];
+    for(let i=0;i<value.length;i++){
+      const slot=Object.getOwnPropertyDescriptor(value,i);
+      if(!slot||!Object.hasOwn(slot,'value')||!validId(slot.value))
+        return null;
+      captured.push(slot.value);
+    }
+    return captured;
+  }
   function distinctOptionLabels(options){
     const labels=options.map(option=>option.label.normalize('NFC')
       .toLocaleLowerCase('sv-SE').trim().replace(/\s+/gu,' '));
@@ -230,8 +241,8 @@
       assert(validText(question.prompt)&&
         (question.stimulus===undefined||question.stimulus===null||
          validText(question.stimulus))&&
-        denseArray(question.skillIds)&&question.skillIds.length>0&&
-        question.skillIds.length<=64&&question.skillIds.every(validId),'Invalid question text or skills');
+        physicalSkillIds(question.skillIds)!==null,
+        'Invalid question text or skills');
       assert(obj(question.responseSpec)&&obj(question.assessmentSpec),'Missing response/assessment specification');
       const evaluator=evaluators.get(question.responseSpec.kind);
       assert(evaluator,'Unsupported response kind: '+question.responseSpec.kind);
@@ -320,6 +331,8 @@
     function present(ref,{seed=0,instanceId=null}={}){
       const checked=canonicalRef(ref);
       const question=resolve(checked);
+      const skillIds=physicalSkillIds(question.skillIds);
+      assert(skillIds!==null,'Invalid question text or skills');
       const kind=question.responseSpec.kind;
       const response=['single-choice','ordering','multi-select'].includes(kind)?
         {kind,options:seededOrder(question.responseSpec.options,seed,checked),
@@ -327,20 +340,22 @@
         {kind};
       return {
         instanceId:instanceId||checked.bankId+'/'+checked.id+'/'+checked.revision+'/'+seed,
-        ref:checked,skillIds:[...question.skillIds],
+        ref:checked,skillIds,
         prompt:question.prompt,stimulus:question.stimulus||null,responseSpec:response
       };
     }
     function assessDetailed(ref,response){
       const checked=canonicalRef(ref);
       const question=resolve(checked);
+      const skillIds=physicalSkillIds(question.skillIds);
+      assert(skillIds!==null,'Invalid question text or skills');
       const evaluator=evaluators.get(question.responseSpec.kind);
       const raw=evaluator.grade(question,response);
       const kind=question.responseSpec.kind;
       const builtin=['single-choice','numeric','ordering','multi-select'].includes(kind);
       // A custom evaluator can mutate its input while grading. Detailed
-      // assessment provenance must remain the already authorized locator.
-      return Assessment.fromEvaluator({...question,ref:checked},raw,{
+      // assessment provenance must retain canonical question and skills.
+      return Assessment.fromEvaluator({...question,ref:checked,skillIds},raw,{
         id:evaluator.id||kind,revision:evaluator.revision||1,
         source:builtin?'deterministic':'plugin'
       });
