@@ -31,3 +31,29 @@ test('standalone sessions preserve exam secrecy and evidence contracts',()=>{
  assert.equal(result.assessmentSummary.total,1);
  assert.equal(result.assessments[0].schemaVersion,'learning-assessment.v1');
 });
+
+test('numeric bank registration rejects fabricated answer-choice metadata',()=>{
+ const ref={bankId:'math',id:'synthetic-number',revision:1};
+ const base={ref,prompt:'How many?',skillIds:['arithmetic'],
+  responseSpec:{kind:'numeric'},
+  assessmentSpec:{kind:'numeric-exact',expected:42}};
+ const register=question=>{
+  const engine=QuestionPlatform.createRegistry();
+  engine.register({describe:()=>({bankId:'math',revision:1}),
+   listQuestionIds:()=>[ref.id],getQuestion:()=>question});
+  return engine;
+ };
+ for(const injected of [
+  {options:[]},
+  {options:[{id:'option-a',label:'42'}]},
+  {options:null},
+  {selectionCount:1}
+ ]){
+  assert.throws(()=>register({...base,responseSpec:{
+   ...base.responseSpec,...injected}}),
+   /Numeric response cannot contain answer options/);
+ }
+ assert.equal(register(base).assess(ref,42).status,'correct');
+ assert.equal(register({...base,responseSpec:{kind:'numeric',options:undefined}})
+  .assess(ref,41).status,'incorrect');
+});
