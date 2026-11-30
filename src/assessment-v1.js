@@ -225,6 +225,11 @@
         'Invalid activity kind');
       assert(observedDay===null||(Number.isSafeInteger(observedDay)&&
         observedDay>=0&&observedDay<=200000),'Invalid observation day');
+      // Capture exactly the validated assessment. Dynamic getter values
+      // cannot convert draft evidence into a reviewed success afterward.
+      try{assessment=copy(assessment)}catch(_){
+        throw new Error('Invalid assessment evidence snapshot');
+      }
       validateResult(assessment);
       const independent=assessment.outcome==='completed'&&assistance==='none'&&
         ['reviewed','published'].includes(assessment.evidence.reviewStatus);
