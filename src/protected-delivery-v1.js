@@ -86,7 +86,12 @@ function cleanState(state,now){
     throw reject('clock_regressed');
   // Quota events are trusted accounting records, not optional hints. Do not
   // silently delete invalid/future/unsorted history and open another session.
+  const sessionIds=new Set();
   assert(state.sessions.every(session=>isObj(session)&&
+    typeof session.id==='string'&&session.id.length>0&&
+    session.id.length<=128&&!sessionIds.has(session.id)&&
+    Number.isSafeInteger(session.expiresAt)&&session.expiresAt>=0&&
+    (sessionIds.add(session.id),true)&&
     validIssuedIds(session.issuedChoiceIds,/^choice-[a-f0-9]{32}$/,1200)&&
     validIssuedIds(session.issuedInstanceIds,/^[A-Za-z0-9_-]{32}$/,100))&&
     validEventTimes(state.starts,now)&&validEventTimes(state.reveals,now)&&
