@@ -204,6 +204,9 @@ function createCoordinator(policyPort=null){
    typeof policyPort.recommend==='function','Invalid private policy port');
  async function recommend({entries,focus,snapshotId,sessionStatus='completed',
   allowedBankIds=null}){
+  // Do not retain caller-owned focus identity across an asynchronous policy.
+  // Capture before checking so changing getters cannot replace a checked skill.
+  try{focus=copy(focus)}catch(_){throw Error('Invalid learning focus')}
   validateFocus(focus);
   assert(validSnapshotId(snapshotId),'Invalid snapshot identity');
   assert(['completed','in-progress','aborted'].includes(sessionStatus),
