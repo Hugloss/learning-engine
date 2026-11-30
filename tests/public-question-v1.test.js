@@ -54,6 +54,32 @@ test('unsupported media and unsafe resource paths are rejected',()=>{
   media:[{id:'img-1',type:'video',url:'./assets/test.webm',alt:'Video'}]}),
   /Invalid static image/);
 });
+test('public image locators reject internal hosts and credential-bearing URLs',()=>{
+ for(const url of [
+  'https://localhost/example.png','https://localhost./example.png',
+  'https://127.0.0.1/example.png','https://127.1/example.png',
+  'https://192.168.1.9/example.png','https://[::1]/example.png',
+  'https://cdn.local/example.png','https://docs.internal/example.png',
+  'https://cdn.example.org:8443/example.png',
+  'https://cdn.example.org/example.png?token=private',
+  'https://cdn.example.org/example.png?client%5Fsecret=private',
+  'https://cdn.example.org/example.png?X-API-Key=',
+  'https://cdn.example.org/example.png?x-amz-signature=x',
+  'https://cdn.example.org/line\nfeed.png',
+  'https://cdn.example.org/tab\tname.png',
+  'https://@cdn.example.org/example.png'
+ ]){
+  assert.throws(()=>Public.toPublicQuestion(source(),{sessionId:'demo',
+   media:[{id:'img-1',type:'image',url,alt:'Synthetic illustration'}]}),
+   /Unsafe static image URL/,url);
+ }
+ const url='https://cdn.example.org/diagram.png?edition=2026&locale=sv';
+ const packet=Public.toPublicQuestion(source(),{sessionId:'demo',media:[
+  {id:'img-1',type:'image',url,alt:'Fictional diagram'}
+ ]});
+ assert.equal(packet.media[0].url,url);
+});
+
 test('numeric questions have no answer options in a public packet',()=>{
  const q=source();q.responseSpec={kind:'numeric'};
  const packet=Public.toPublicQuestion(q,{sessionId:'s'});
