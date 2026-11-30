@@ -18,7 +18,7 @@
   // Only emoji sequences may use the zero-width joiner; invisible word joins are unsafe.
   const EMOJI_JOINER=/\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier})?\u200D(?=\p{Extended_Pictographic})/gu;
   const safeJoiners=value=>!value.replace(EMOJI_JOINER,'').includes('\u200D');
-    const validText=value=>typeof value==='string'&&
+  const validText=value=>typeof value==='string'&&
     value.trim().length>0&&value.length<=4000&&!INVISIBLE.test(value)&&safeJoiners(value);
   const assert=(condition,message)=>{if(!condition)throw new Error(message);};
   function distinctOptionLabels(options){
