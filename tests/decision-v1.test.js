@@ -217,3 +217,14 @@ test('independent evidence cannot replay one issued instance with another attemp
  assert.equal(safe.qualifiedIndependentAttempts,1);
  assert.equal(safe.byAssistance.retry,1);
 });
+
+test('policy evidence rejects an unassisted result after a hint on the same instance',()=>{
+ const store=ledger();
+ add(store,'hint','correct',{instanceId:'shared-instance',assistance:'hint'});
+ add(store,'later','correct',{instanceId:'shared-instance',assistance:'none'});
+ assert.throws(()=>D.evidenceView({entries:store.entries(),focus}),
+  /Duplicate independently qualified question instance/);
+ const valid=store.entries();
+ valid[1].assistance='retry';
+ assert.equal(D.evidenceView({entries:valid,focus}).qualifiedIndependentAttempts,0);
+});
