@@ -287,3 +287,24 @@ test('valid stored issued-ID histories are normalized before future collision ch
  assert.equal(Object.hasOwn(retained.issuedInstanceIds,'includes'),false);
  assert.deepEqual([choiceIteratorCalls,instanceIncludesCalls],[0,0]);
 });
+
+test('validated persisted question plans retain only captured reference fields',async()=>{
+ const state=clean();
+ let reads=0;
+ const source={bankId:'physics',revision:1};
+ Object.defineProperty(source,'id',{enumerable:true,
+  configurable:true,get(){
+   reads++;return reads===1?'question-one':'private-retargeted';
+  }});
+ state.sessions=[{id:'historical-session',phase:'completed',
+  expiresAt:now+60000,mode:'train',refs:[source],
+  issued:1,answered:1,current:null,
+  counts:{correct:1,incorrect:0,partial:0,'needs-review':0,ungraded:0}}];
+ const created=await start(state);
+ assert.equal(created.status,'started');
+ const historical=state.sessions.find(row=>row.id==='historical-session');
+ assert.equal(historical.refs[0].id,'question-one');
+ assert.equal(Object.getOwnPropertyDescriptor(historical.refs[0],'id').get,
+  undefined,'validated plan is no longer caller-owned');
+ assert.equal(reads,1,'original plan getter was read once');
+});
