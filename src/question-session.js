@@ -66,7 +66,10 @@
       // presenter cannot append answer keys or forge the issued instance ID.
       const visible=row.visible,spec=visible?.responseSpec;
       if(!visible||typeof visible!=='object'||!spec||
-         typeof spec.kind!=='string'||!Array.isArray(visible.skillIds))
+         typeof spec.kind!=='string'||!Array.isArray(visible.skillIds)||
+         visible.skillIds.length===0||visible.skillIds.length>64||
+         [...visible.skillIds].some(skill=>typeof skill!=='string'||
+           !refId.test(skill)))
         throw new Error('Invalid question presentation');
       const options=spec.options;
       if(options!==undefined){
