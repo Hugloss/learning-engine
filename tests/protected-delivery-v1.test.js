@@ -264,6 +264,23 @@ test('bank plan mismatch and duplicate refs reject before session creation',asyn
  const s=await f.create(2);
  assert.equal(s.progress.requested,2);
 });
+test('a session plan cannot repeat one question through different revisions',async()=>{
+ const f=fixture();
+ f.bank.plan=async()=>[
+  {bankId:'physics',id:'same-question',revision:1},
+  {bankId:'physics',id:'same-question',revision:2}
+ ];
+ await assert.rejects(f.create(2),errorCode('private_bank_unavailable'));
+ assert.equal(f.counts().revealed,0);
+ // A rejected private plan must not consume the account's session quota.
+ f.bank.plan=async()=>[
+  {bankId:'physics',id:'question-one',revision:1},
+  {bankId:'physics',id:'question-two',revision:2}
+ ];
+ const started=await f.create(2);
+ assert.equal(started.progress.requested,2);
+});
+
 test('private media must be an authorized expiring asset path',()=>{
  const p={
   instanceId:'opaque-instance',ref:{bankId:'radiology',id:'scan-1',revision:1},
