@@ -196,7 +196,11 @@ function validateRef(ref,bankId){
 }
 function validatePlan(rows,count,bankId){
   assert(denseArray(rows)&&rows.length===count,'invalid_private_plan');
-  const refs=rows.map(row=>validateRef(row,bankId));
+  // The actual planned positions, not an adapter-overridden Array.map or
+  // iterator, define which private questions may enter an authorized session.
+  const refs=[];
+  for(let index=0;index<count;index++)
+    refs.push(validateRef(rows[index],bankId));
   // An updated revision is still the same learning question. Do not allow
   // two versions of one canonical ID to masquerade as independent items.
   const unique=new Set(refs.map(row=>row.bankId+'/'+row.id));
