@@ -48,15 +48,22 @@ function validateFocus(focus){
   isToken(focus.skillId),'Invalid learning focus');
  return focus;
 }
+// Trusted summaries may come from durable snapshots or external ports.
+// A sparse array is not a valid complete set of rubric/skill observations.
+function denseArray(value,max){
+ if(!Array.isArray(value)||value.length>max)return false;
+ for(let i=0;i<value.length;i++)if(!Object.hasOwn(value,i))return false;
+ return true;
+}
 function validateEvidence(row){
  assert(isObject(row)&&row.schemaVersion===EVIDENCE_VERSION&&
   validEvidenceKey(row.attemptId)&&validEvidenceKey(row.instanceId)&&
   isToken(row.mode)&&ASSISTANCE.includes(row.assistance)&&
-  Array.isArray(row.skillIds)&&row.skillIds.length>0&&
+  denseArray(row.skillIds,64)&&row.skillIds.length>0&&
   row.skillIds.every(isToken)&&typeof row.reviewStatus==='string'&&
   row.reviewStatus.length>0&&row.reviewStatus.length<=64&&
   OUTCOMES.includes(row.outcome)&&isObject(row.evaluation)&&
-  Array.isArray(row.evaluation.criteria)&&row.evaluation.criteria.length<=32&&
+  denseArray(row.evaluation.criteria,32)&&
   new Set(row.evaluation.criteria.map(c=>c?.id)).size===row.evaluation.criteria.length&&
   row.evaluation.criteria.every(c=>isObject(c)&&isToken(c.id)&&
     LEVELS.includes(c.level)),'Invalid learning evidence');
