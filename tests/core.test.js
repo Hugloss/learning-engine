@@ -210,3 +210,21 @@ test('validated assessments refuse hidden evaluator and provenance metadata',()=
  }
  assert.doesNotThrow(()=>Assessment.validateResult(grade));
 });
+
+test('evidence ledger validates the same assessor snapshot that it persists',()=>{
+ const question={ref:{bankId:'physics',id:'q-snapshot',revision:1},
+  responseSpec:{kind:'numeric'},assessmentSpec:{kind:'numeric-exact',expected:42},
+  skillIds:['wave-speed'],reviewStatus:'draft'};
+ const assessment=Assessment.fromEvaluator(question,{status:'correct'},
+  {id:'numeric',revision:1});
+ let reads=0;
+ Object.defineProperty(assessment.evidence,'reviewStatus',{enumerable:true,
+  get:()=>++reads<=3?'draft':'reviewed'});
+ const ledger=Assessment.createEvidenceLedger();
+ const entry=ledger.record({attemptId:'one',instanceId:'one',
+  mode:'train',assistance:'none',assessment});
+ assert.equal(entry.reviewStatus,'draft');
+ assert.equal(ledger.report({bankId:'physics'}).qualifiedIndependentAttempts,0,
+  'draft observation must not silently become reviewed evidence');
+ assert.equal(ledger.entries()[0].reviewStatus,'draft');
+});
