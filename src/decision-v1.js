@@ -44,7 +44,8 @@ function validateEvidence(row){
   row.skillIds.every(isToken)&&typeof row.reviewStatus==='string'&&
   row.reviewStatus.length>0&&row.reviewStatus.length<=64&&
   OUTCOMES.includes(row.outcome)&&isObject(row.evaluation)&&
-  Array.isArray(row.evaluation.criteria)&&
+  Array.isArray(row.evaluation.criteria)&&row.evaluation.criteria.length<=32&&
+  new Set(row.evaluation.criteria.map(c=>c?.id)).size===row.evaluation.criteria.length&&
   row.evaluation.criteria.every(c=>isObject(c)&&isToken(c.id)&&
     LEVELS.includes(c.level)),'Invalid learning evidence');
  validateRef(row.questionRef);
