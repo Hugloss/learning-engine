@@ -192,3 +192,26 @@ test('validated persisted option getter cannot retarget private grading',async()
  assert.equal(reads,1,'only the original validated getter was invoked');
  assert.equal(f.grades(),1);
 });
+
+test('validated persisted reference getter cannot retarget private grading',async()=>{
+ let reads=0;
+ const f=fixture({mutate:({current})=>{
+  Object.defineProperty(current.ref,'id',{enumerable:true,
+   configurable:true,get(){
+    reads++;return reads<=2?'question-one':'question-other';
+   }});
+ }});
+ // The stored-plan compatibility pass and active-packet validation each
+ // capture one semantic ID, then freeze the grading authority to that ID.
+ const resumed=await f.gate.nextQuestion(f.request);
+ assert.equal(resumed.resumed,true);
+ assert.equal(f.current.ref.id,'question-one');
+ assert.equal(Object.getOwnPropertyDescriptor(f.current.ref,'id').get,
+  undefined,'a stored private reference getter must not survive validation');
+ const grade=await f.gate.submitAnswer({...f.request,instanceId,
+  response:choiceA});
+ assert.equal(grade.status,'recorded');
+ assert.equal(f.lastAnswer(),'option-a');
+ assert.equal(f.grades(),1);
+ assert.equal(reads,2,'only admission and active packet may read original getter');
+});
