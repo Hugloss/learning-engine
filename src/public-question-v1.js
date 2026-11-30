@@ -13,6 +13,10 @@ const EMOJI_JOINER=/\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier})?\u200
 const safeJoiners=value=>!value.replace(EMOJI_JOINER,'').includes('\u200D');
 const validText=x=>typeof x==='string'&&x.trim().length>0&&
  x.length<=4000&&!INVISIBLE.test(x)&&safeJoiners(x);
+// Envelope keys are opaque identifiers, never decorated display text.
+const validEnvelopeId=(value,max)=>typeof value==='string'&&
+ value.trim().length>0&&value===value.trim()&&value.length<=max&&
+ !INVISIBLE.test(value)&&!value.includes('\u200D');
 const only=(o,keys)=>plain(o)&&Object.keys(o).every(k=>keys.includes(k));
 const SECRET_URL_KEYS=new Set([
  'access_token','api_key','apikey','authorization','auth','password',
@@ -94,9 +98,8 @@ function validatePublicQuestion(question){
  check(only(question,['schemaVersion','sessionId','instanceId','ref',
   'prompt','stimulus','responseSpec','media'])&&
   question.schemaVersion===SCHEMA_VERSION&&
-  typeof question.sessionId==='string'&&question.sessionId.length>0&&
-  question.sessionId.length<=128&&typeof question.instanceId==='string'&&
-  question.instanceId.length>0&&question.instanceId.length<=160&&
+  validEnvelopeId(question.sessionId,128)&&
+  validEnvelopeId(question.instanceId,160)&&
   validText(question.prompt),'Invalid public question envelope');
  validateRef(question.ref);
  validateResponse(question.responseSpec);
@@ -150,9 +153,8 @@ function validateProtectedQuestion(question){
  check(only(question,['schemaVersion','sessionId','instanceId','prompt',
   'stimulus','responseSpec','media'])&&
   question.schemaVersion===PROTECTED_SCHEMA_VERSION&&
-  typeof question.sessionId==='string'&&question.sessionId.length>0&&
-  question.sessionId.length<=128&&typeof question.instanceId==='string'&&
-  question.instanceId.length>0&&question.instanceId.length<=160&&
+  validEnvelopeId(question.sessionId,128)&&
+  validEnvelopeId(question.instanceId,160)&&
   validText(question.prompt),'Invalid protected question envelope');
  validateResponse(question.responseSpec);
  if(question.responseSpec.kind!=='numeric')
