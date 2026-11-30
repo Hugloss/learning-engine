@@ -34,12 +34,12 @@ function validateImage(row){
   try{url=new URL(row.url)}catch(_){throw new Error('Invalid image URL')}
   // A public image locator is never a private-media capability or a link
   // to a local service. URLs are not independent publisher/rights evidence.
-  const host=url.hostname.toLowerCase().replace(/\\.$/,'');
+  const host=url.hostname.toLowerCase().replace(/[.]$/,'');
   check(url.protocol==='https:'&&!url.username&&!url.password&&!url.hash&&
     !url.port&&host.includes('.')&&
     host!=='localhost'&&!host.endsWith('.localhost')&&
     !host.endsWith('.local')&&!host.endsWith('.internal')&&
-    !/^(?:\\d+\\.){3}\\d+$/.test(host)&&!host.includes(':')&&
+    !/^(?:[0-9]+[.]){3}[0-9]+$/.test(host)&&!host.includes(':')&&
     [...url.searchParams.keys()].every(k=>!SECRET_URL_KEYS.has(k.toLowerCase())),
     'Unsafe static image URL');
  }else{
