@@ -14,7 +14,7 @@ function fixture({numeric=false,mutate=()=>{}}={}){
  };
  const packet={schemaVersion:'learning-protected-question.v1',
   sessionId,instanceId,prompt:'Synthetic question?',responseSpec,media:[]};
- const current={ref:{...refs[0]},instanceId,packet,answered:false,
+ const current={ref:{...refs[0]},instanceId,packet,answered:false,invalidSubmissions:0,
   optionMap:numeric?null:{[choiceA]:'option-a',[choiceB]:'option-b'}};
  const session={id:sessionId,phase:'active',mode:'train',
   expiresAt:1100000,refs,issued:1,answered:0,current,
@@ -27,14 +27,15 @@ function fixture({numeric=false,mutate=()=>{}}={}){
  const store={capabilities:{atomicAccountTransactions:true,
   durableAcrossRestarts:true,sharedAcrossWorkers:true},
   async transact(_key,run){return run(state);}};
+ let graded=0;
  const gate=ProtectedDelivery.createProtectedDelivery({
   authenticate:async()=>({tenantId:'synthetic',subjectId:'learner'}),
   bank:{async plan(){throw Error('Not needed for resume');},
    async present(){throw Error('Not needed for resume');},
-   async grade(){throw Error('Not needed for resume');}},
+   async grade(){graded++;return {status:'correct'};}},
   store,now:()=>1000000
  });
- return {gate,packet,current,state,request:{context:{},sessionId}};
+ return {gate,packet,current,state,grades:()=>graded,request:{context:{},sessionId}};
 }
 test('a valid persisted protected packet can be resumed without private metadata',async()=>{
  for(const numeric of [false,true]){
@@ -80,7 +81,7 @@ test('persisted private option mapping must exactly match public choices',async(
 });
 test('numeric resumption cannot acquire an invented private option map',async()=>{
  const f=fixture({numeric:true,mutate:({current})=>{
-  current.optionMap={'choice-'+'a'.repeat(32):'option-a'};
+  current.optionMap={[choiceA]:'option-a'};
  }});
  await assert.rejects(f.gate.nextQuestion(f.request),
   error=>error.code==='storage_unavailable');
@@ -110,4 +111,34 @@ test('historical sessions without optional issued-choice history can resume',asy
  const result=await f.gate.nextQuestion(f.request);
  assert.equal(result.status,'question');
  assert.equal(result.resumed,true);
+});
+
+test('answer submission revalidates persisted protected packet and mapping',async()=>{
+ for(const mutate of [
+  ({packet})=>{packet.assessmentSpec={correctOptionId:'secret'};},
+  ({packet})=>{packet.sessionId='wrong-session';},
+  ({packet})=>{packet.instanceId='wrong-instance';},
+  ({current})=>{current.ref.id='forged-ref';},
+  ({current})=>{current.optionMap[choiceB]='option-a';},
+  ({current})=>{delete current.optionMap[choiceA];},
+  ({session})=>{session.issuedChoiceIds=[choiceA];},
+  ({session})=>{session.issuedInstanceIds=[];}
+ ]){
+  const f=fixture({mutate});
+  await assert.rejects(()=>f.gate.submitAnswer({...f.request,instanceId,
+   response:choiceA}),e=>e.code==='storage_unavailable');
+  assert.equal(f.grades(),0,'invalid packet reached the private grader');
+  assert.equal(f.current.answered,false);
+  assert.equal(f.state.sessions[0].answered,0);
+ }
+});
+test('valid persisted question can be submitted without first calling resume',async()=>{
+ for(const [numeric,response] of [[false,choiceA],[true,42]]){
+  const f=fixture({numeric});
+  const res=await f.gate.submitAnswer({...f.request,instanceId,response});
+  assert.equal(res.status,'recorded');
+  assert.equal(res.feedback.status,'correct');
+  assert.equal(f.grades(),1);
+  assert.equal(f.state.sessions[0].phase,'completed');
+ }
 });
