@@ -64,7 +64,10 @@ test('public image locators reject internal hosts and credential-bearing URLs',(
   'https://cdn.example.org/example.png?token=private',
   'https://cdn.example.org/example.png?client%5Fsecret=private',
   'https://cdn.example.org/example.png?X-API-Key=',
-  'https://cdn.example.org/example.png?x-amz-signature=x'
+  'https://cdn.example.org/example.png?x-amz-signature=x',
+  'https://cdn.example.org/line\nfeed.png',
+  'https://cdn.example.org/tab\tname.png',
+  'https://@cdn.example.org/example.png'
  ]){
   assert.throws(()=>Public.toPublicQuestion(source(),{sessionId:'demo',
    media:[{id:'img-1',type:'image',url,alt:'Synthetic illustration'}]}),
