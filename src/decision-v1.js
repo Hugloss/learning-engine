@@ -208,10 +208,13 @@ function createCoordinator(policyPort=null){
  const policyIdentity=policyPort===null?null:{
   id:policyPort.id,revision:policyPort.revision
  };
+ // Capture the approved implementation once, together with its identity.
+ // Reassigning .recommend later must not change accepted policy provenance.
+ const policyRecommend=policyPort===null?null:policyPort.recommend;
  if(policyPort!==null)
   assert(isObject(policyPort)&&isToken(policyIdentity.id)&&
    Number.isSafeInteger(policyIdentity.revision)&&policyIdentity.revision>=1&&
-   typeof policyPort.recommend==='function','Invalid private policy port');
+   typeof policyRecommend==='function','Invalid private policy port');
  async function recommend({entries,focus,snapshotId,sessionStatus='completed',
   allowedBankIds=null}){
   // Do not retain caller-owned focus identity across an asynchronous policy.
@@ -247,10 +250,10 @@ function createCoordinator(policyPort=null){
   if(!policyPort)return hold('policy_unavailable',snapshotId,focus);
   let decision;
   try{
-   decision=await policyPort.recommend({
+   decision=await Reflect.apply(policyRecommend,policyPort,[{
     schemaVersion:'learning-recommendation-request.v1',
     snapshotId,focus:copy(focus),evidence:view,allowedBankIds:[...banks]
-   });
+   }]);
   }catch(_){
    // Never expose implementation details of a private policy to a client.
    return hold('policy_unavailable',snapshotId,focus);
