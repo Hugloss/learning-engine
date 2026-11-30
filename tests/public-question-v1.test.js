@@ -259,3 +259,38 @@ test('direct public and protected envelope validators capture checked fields',()
  assert.equal(Public.validateProtectedQuestion(protectedPacket).prompt,
   'Safe prompt');
 });
+
+test('public projection bounds media and options before invoking map',()=>{
+ const hugeMedia=new Array(1000);
+ hugeMedia.map=()=>{throw Error('unbounded media map invoked');};
+ assert.throws(()=>Public.toPublicQuestion(source(),{
+  sessionId:'session-1',media:hugeMedia}),/Invalid public media list/);
+ const sparseMedia=[{id:'one',type:'image',url:'./diagram.png',
+  alt:'Illustration'},,];
+ assert.throws(()=>Public.toPublicQuestion(source(),{
+  sessionId:'session-1',media:sparseMedia}),/Invalid public media list/);
+ const q=source();
+ q.responseSpec.options=new Array(1000);
+ q.responseSpec.options.map=()=>{
+  throw Error('unbounded options map invoked');
+ };
+ assert.throws(()=>Public.toPublicQuestion(q,{sessionId:'session-1'}),
+  /Invalid public answer options/);
+ const short=source();
+ short.responseSpec.options=[{id:'one',label:'One'},,];
+ assert.throws(()=>Public.toPublicQuestion(short,{sessionId:'session-1'}),
+  /Invalid public answer options/);
+});
+
+test('media projection ignores caller-controlled array map implementation',()=>{
+ const q=source();
+ const media=[{id:'one',type:'image',url:'./diagram.png',
+  alt:'Diagram of a synthetic example'}];
+ media.map=()=>{throw Error('caller map must not be invoked')};
+ q.responseSpec.options.map=()=>{
+  throw Error('private options map must not be invoked');
+ };
+ const projected=Public.toPublicQuestion(q,{sessionId:'session-1',media});
+ assert.equal(projected.media.length,1);
+ assert.equal(projected.responseSpec.options.length,2);
+});

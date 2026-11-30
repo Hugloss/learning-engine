@@ -504,3 +504,19 @@ test('sparse private plans are rejected without consuming a protected session qu
  assert.equal(started.status,'started');
  assert.equal(started.progress.requested,2);
 });
+
+test('oversized private images fail before mapping and leave question retryable',async()=>{
+ const f=fixture();
+ const original=f.bank.present;
+ const huge=new Array(1000);
+ huge.map=()=>{throw Error('private media map must not be invoked');};
+ f.bank.present=async args=>({...await original(args),media:huge});
+ const session=await f.create(1);
+ await assert.rejects(f.issue(session.sessionId),
+  errorCode('unsafe_public_projection'));
+ // Failure cannot consume the session's question cursor or reveal quota.
+ f.bank.present=original;
+ const issued=await f.issue(session.sessionId);
+ assert.equal(issued.progress.issued,1);
+ assert.equal(issued.question.responseSpec.options.length,2);
+});
