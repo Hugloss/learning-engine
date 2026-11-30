@@ -1,0 +1,61 @@
+'use strict';
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {ProtectedDelivery:Delivery}=require('../index');
+const DAY=86400000,now=1000000;
+const clean=()=>({lastClockAt:null,lastRevealAt:null,
+ starts:[],reveals:[],sessions:[]});
+const capabilities={atomicAccountTransactions:true,
+ durableAcrossRestarts:true,sharedAcrossWorkers:true};
+async function start(state,clock=now){
+ const bank={
+  async plan({bankId}){return [{bankId,id:'synthetic-question',revision:1}]},
+  async present(){throw Error('not needed')},
+  async grade(){throw Error('not needed')}
+ };
+ const store={capabilities,
+  async transact(_key,run){return run(state)}};
+ const gate=Delivery.createProtectedDelivery({
+  authenticate:async()=>({tenantId:'synthetic',subjectId:'learner'}),
+  bank,store,now:()=>clock
+ });
+ return gate.createSession({context:{},bankId:'physics',requestedCount:1});
+}
+test('a valid account history still creates a one-question session',async()=>{
+ const state={...clean(),lastClockAt:900000,lastRevealAt:880000,
+  starts:[800000],reveals:[880000]};
+ const result=await start(state);
+ assert.equal(result.status,'started');
+ assert.equal(result.progress.requested,1);
+ assert.equal(state.starts.length,2);
+ assert.equal(state.lastClockAt,now);
+});
+test('bad quota accounting fails closed instead of silently erasing history',async()=>{
+ const rows=[
+  {...clean(),lastClockAt:900000,starts:['bad']},
+  {...clean(),lastClockAt:900000,starts:[999999,1000001]},
+  {...clean(),lastClockAt:900000,reveals:[1000001]},
+  {...clean(),lastClockAt:900000,starts:[850000,800000]},
+  {...clean(),lastClockAt:900000,reveals:[850000,800000],
+   lastRevealAt:800000},
+  {...clean(),lastClockAt:900000,lastRevealAt:'invalid'},
+  {...clean(),lastClockAt:900000,reveals:[800000]},
+  {...clean(),lastClockAt:900000,reveals:[800000],
+   lastRevealAt:750000},
+  {...clean(),starts:[800000]}
+ ];
+ for(const state of rows){
+  await assert.rejects(()=>start(state),error=>error.code==='storage_unavailable');
+ }
+});
+test('server clock regression retains its separate fail-closed error',async()=>{
+ await assert.rejects(()=>start({...clean(),lastClockAt:now+1}),
+  error=>error.code==='clock_regressed');
+});
+test('expired well-formed events can still be pruned normally',async()=>{
+ const current=DAY+2000;
+ const state={...clean(),lastClockAt:1,starts:[1]};
+ const result=await start(state,current);
+ assert.equal(result.status,'started');
+ assert.deepEqual(state.starts,[current]);
+});
