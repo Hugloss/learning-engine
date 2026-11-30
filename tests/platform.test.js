@@ -140,3 +140,23 @@ test('sealed test rounds reject repeated canonical questions before private pres
  practice.next();
  assert.equal(practice.current().index,1);
 });
+
+
+test('unrecognized grading statuses fail closed and keep the question retryable',()=>{
+ const {engine,ref}=registry();
+ for(const bad of [{status:'invented'}, {status:'pass'}, {}, null]){
+  let result=bad;
+  const adapter={present:(...args)=>engine.present(...args),
+   assess:()=>result};
+  const round=QuestionSession.create(adapter,{mode:'train',
+   refs:[ref],sessionId:'synthetic-grade'});
+  assert.throws(()=>round.answer(42),/Invalid question assessment result/);
+  assert.equal(round.snapshot().answered,0);
+  assert.throws(()=>round.next(),/Answer the question/);
+  result={status:'correct'};
+  assert.deepEqual(round.answer(42),{
+   accepted:true,feedback:{status:'correct'}
+  });
+  assert.equal(round.snapshot().answered,1);
+ }
+});
