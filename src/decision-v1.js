@@ -163,6 +163,11 @@ function evidenceView({entries,focus}){
  };
 }
 function validateDecision(row,expected){
+ // The private policy may return objects with changing getters. Capture the
+ // exact JSON-safe decision before checking scope, action or identity.
+ try{row=copy(row)}catch(_){
+  throw new Error('Invalid private policy decision envelope');
+ }
  assert(onlyKeys(row,['schemaVersion','policyRef','snapshotId','focus',
   'action','reasonCode','target'])&&row.schemaVersion===DECISION_VERSION,
   'Invalid private policy decision envelope');
@@ -185,7 +190,7 @@ function validateDecision(row,expected){
   assert(expected.allowedBankIds.includes(row.target.bankId),
    'Decision selected a question outside admitted banks');
  }
- return copy(row);
+ return row;
 }
 function hold(reasonCode,snapshotId,focus){
  return {schemaVersion:DECISION_VERSION,
