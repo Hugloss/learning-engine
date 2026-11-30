@@ -59,3 +59,33 @@ test('expired well-formed events can still be pruned normally',async()=>{
  assert.equal(result.status,'started');
  assert.deepEqual(state.starts,[current]);
 });
+
+test('malformed or duplicate issued-ID histories fail closed on durable state',async()=>{
+ const choice='choice-'+'a'.repeat(32);
+ const instance='B'.repeat(32);
+ const bad=[
+  {issuedChoiceIds:'not-an-array'},
+  {issuedChoiceIds:[choice,choice]},
+  {issuedChoiceIds:['choice-short']},
+  {issuedChoiceIds:Array(1201).fill(choice)},
+  {issuedInstanceIds:'not-an-array'},
+  {issuedInstanceIds:[instance,instance]},
+  {issuedInstanceIds:['malformed']},
+  {issuedInstanceIds:Array(101).fill(instance)}
+ ];
+ for(const history of bad){
+  const state={...clean(),sessions:[{
+   id:'older-session',expiresAt:now+60000,phase:'completed',...history
+  }]};
+  await assert.rejects(()=>start(state),e=>e.code==='storage_unavailable');
+ }
+});
+
+test('existing persisted sessions without issued-ID history remain compatible',async()=>{
+ const state={...clean(),sessions:[{
+  id:'older-session',expiresAt:now+60000,phase:'completed'
+ }]};
+ const result=await start(state);
+ assert.equal(result.status,'started');
+ assert.equal(state.sessions.length,2);
+});

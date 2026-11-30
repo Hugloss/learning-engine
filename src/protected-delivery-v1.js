@@ -68,6 +68,13 @@ function validEventTimes(events,now){
   return events.every((time,index)=>Number.isSafeInteger(time)&&
     time>=0&&time<=now&&(index===0||events[index-1]<=time));
 }
+function validIssuedIds(values,pattern,maxItems){
+  // Missing history is supported for older persisted sessions. Once
+  // recorded, a malformed or duplicated history is never silently reset.
+  return values===undefined||Array.isArray(values)&&values.length<=maxItems&&
+    new Set(values).size===values.length&&values.every(value=>
+      typeof value==='string'&&pattern.test(value));
+}
 function cleanState(state,now){
   assert(isObj(state)&&Array.isArray(state.starts)&&Array.isArray(state.reveals)&&
     Array.isArray(state.sessions),'storage_unavailable');
@@ -79,7 +86,10 @@ function cleanState(state,now){
     throw reject('clock_regressed');
   // Quota events are trusted accounting records, not optional hints. Do not
   // silently delete invalid/future/unsorted history and open another session.
-  assert(validEventTimes(state.starts,now)&&validEventTimes(state.reveals,now)&&
+  assert(state.sessions.every(session=>isObj(session)&&
+    validIssuedIds(session.issuedChoiceIds,/^choice-[a-f0-9]{32}$/,1200)&&
+    validIssuedIds(session.issuedInstanceIds,/^[A-Za-z0-9_-]{32}$/,100))&&
+    validEventTimes(state.starts,now)&&validEventTimes(state.reveals,now)&&
     (state.starts.length===0&&state.reveals.length===0||
       state.lastClockAt!==null)&&
     (state.lastRevealAt===null||
