@@ -71,3 +71,52 @@ test('valid historical completed sessions still permit new protected sessions',a
  const accepted=await createWith([compact]);
  assert.equal(accepted.status,'started');
 });
+
+test('an active protected session cannot lose its issued current question',async()=>{
+ const session=existingSession();
+ session.phase='active';
+ session.answered=0;
+ session.counts.correct=0;
+ session.current=null;
+ await assert.rejects(()=>createWith([session]),
+  error=>error.code==='storage_unavailable');
+});
+
+test('current private question reference must match the last issued plan item',async()=>{
+ const base=existingSession();
+ base.phase='active';base.answered=0;base.counts.correct=0;
+ base.current={ref:{bankId:'physics',id:'another-question',revision:1},
+  answered:false};
+ await assert.rejects(()=>createWith([base]),
+  error=>error.code==='storage_unavailable');
+ base.current.ref.id='question-one';
+ await assert.rejects(()=>createWith([base]),
+  error=>error.code==='active_session_exists');
+});
+
+test('issued and answered counters must agree with the current state',async()=>{
+ for(const edit of [
+  row=>{row.issued=1;row.answered=0;row.counts.correct=0;
+   row.current={ref:{...row.refs[0]},answered:true};},
+  row=>{row.issued=1;row.answered=1;
+   row.current={ref:{...row.refs[0]},answered:false};},
+  row=>{row.issued=0;row.answered=0;row.counts.correct=0;
+   row.current={ref:{...row.refs[0]},answered:false};}
+ ]){
+  const session=existingSession();session.phase='active';edit(session);
+  await assert.rejects(()=>createWith([session]),
+   error=>error.code==='storage_unavailable');
+ }
+});
+
+test('valid current completed or pending state retains existing session rules',async()=>{
+ const complete=existingSession();
+ complete.current={ref:{...complete.refs[0]},answered:true};
+ assert.equal((await createWith([complete])).status,'started');
+
+ const active=existingSession();
+ active.phase='active';active.answered=0;active.counts.correct=0;
+ active.current={ref:{...active.refs[0]},answered:false};
+ await assert.rejects(()=>createWith([active]),
+  error=>error.code==='active_session_exists');
+});

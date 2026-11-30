@@ -98,6 +98,25 @@ function validStoredPlan(session){
      session.answered>session.issued)return false;
   if(session.phase==='completed'&&session.answered!==refs.length||
      session.phase==='active'&&session.answered===refs.length)return false;
+  // The cursor and the stored current step must tell the same story.
+  // Otherwise an absent or forged current question can skip an item and
+  // strand the learner with an unanswerable protected session.
+  const current=session.current;
+  if(current===null||current===undefined){
+    if(session.phase==='active'&&session.issued!==0||
+       session.issued!==session.answered)return false;
+  }else{
+    if(!isObj(current)||typeof current.answered!=='boolean'||
+       session.issued<1||!isObj(current.ref))return false;
+    const latest=refs[session.issued-1];
+    if(current.ref.bankId!==latest.bankId||
+       current.ref.id!==latest.id||
+       current.ref.revision!==latest.revision)return false;
+    if(current.answered){
+      if(session.issued!==session.answered)return false;
+    }else if(session.phase==='completed'||
+             session.issued!==session.answered+1)return false;
+  }
   const kinds=['correct','incorrect','partial','needs-review','ungraded'];
   const counts=session.counts;
   return isObj(counts)&&Object.keys(counts).length===kinds.length&&
