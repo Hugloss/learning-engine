@@ -145,3 +145,26 @@ test('an active session missing its stored private plan fails closed',async()=>{
  await assert.rejects(()=>start(state),
   error=>error.code==='storage_unavailable');
 });
+
+
+test('implausible persisted quota history lengths and expiries fail closed',async()=>{
+ const recent={...clean(),lastClockAt:900000};
+ const invalid=[
+  {...recent,starts:Array(25).fill(900000)},
+  {...recent,reveals:Array(3001).fill(900000),
+   lastRevealAt:900000},
+  {...recent,sessions:Array.from({length:169},(_,index)=>({
+   id:'old-session-'+index,phase:'completed',expiresAt:now+60000
+  }))},
+  {...recent,sessions:[{
+   id:'future-forever',phase:'completed',expiresAt:now+7*DAY+1
+  }]}
+ ];
+ for(const state of invalid)
+  await assert.rejects(()=>start(state),
+   error=>error.code==='storage_unavailable');
+ const allowed={...clean(),sessions:[{
+  id:'max-expiry',phase:'completed',expiresAt:now+7*DAY
+ }]};
+ assert.equal((await start(allowed)).status,'started');
+});
