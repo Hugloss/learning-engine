@@ -33,20 +33,41 @@
     }
     if(!Number.isSafeInteger(seed)||seed<0||seed>4294967295)throw new Error('Invalid round seed');
     if(typeof sessionId!=='string'||!sessionId||sessionId.length>128)throw new Error('Invalid session ID');
-    const rounds=refs.map((ref,index)=>({
-      ref:{...ref},
-      visible:registry.present(ref,{seed:(seed+index)>>>0,instanceId:sessionId+':'+index}),
-      grade:null,assessment:null,assistance:'unknown'
-    }));
+    const rounds=refs.map((ref,index)=>{
+      const instanceId=sessionId+':'+index;
+      return {ref:{...ref},instanceId,
+        visible:registry.present(ref,{seed:(seed+index)>>>0,instanceId}),
+        grade:null,assessment:null,assistance:'unknown'};
+    });
     let index=0;
     let finished=false;
     function current(){
       if(finished||index>=rounds.length)return null;
       const row=rounds[index];
+      // Only presentation-contract fields reach callers. An injected bank
+      // presenter cannot append answer keys or forge the issued instance ID.
+      const visible=row.visible,spec=visible?.responseSpec;
+      if(!visible||typeof visible!=='object'||!spec||
+         typeof spec.kind!=='string'||!Array.isArray(visible.skillIds))
+        throw new Error('Invalid question presentation');
+      const options=spec.options;
+      if(options!==undefined){
+        if(!Array.isArray(options))throw new Error('Invalid question presentation');
+        for(let i=0;i<options.length;i++)
+          if(!Object.hasOwn(options,i)||!options[i]||
+             typeof options[i]!=='object')
+            throw new Error('Invalid question presentation');
+      }
       return {index,total:rounds.length,answered:row.grade!==null,question:{
-        ...row.visible,ref:{...row.visible.ref},skillIds:[...row.visible.skillIds],
-        responseSpec:{...row.visible.responseSpec,...(row.visible.responseSpec.options?
-          {options:row.visible.responseSpec.options.map(o=>({...o}))}:{})}
+        instanceId:row.instanceId,
+        ref:{bankId:row.ref.bankId,id:row.ref.id,revision:row.ref.revision},
+        skillIds:[...visible.skillIds],prompt:visible.prompt,
+        stimulus:visible.stimulus??null,
+        responseSpec:{kind:spec.kind,
+          ...(options===undefined?{}:{options:options.map(o=>({
+            id:o.id,label:o.label
+          }))}),
+          ...(spec.kind==='multi-select'?{selectionCount:spec.selectionCount}:{})}
       }};
     }
     function answer(response,{assistance='unknown'}={}){
@@ -96,7 +117,7 @@
         JSON.parse(JSON.stringify(row.assessment)):null);
       const complete=assessments.filter(Boolean);
       const evidence=rounds.filter(row=>row.assessment).map((row,index)=>({
-        attemptId:row.visible.instanceId,instanceId:row.visible.instanceId,
+        attemptId:row.instanceId,instanceId:row.instanceId,
         mode,assistance:row.assistance,assessment:JSON.parse(JSON.stringify(row.assessment))
       }));
       return {mode,answered:outcomes.length,correct:count('correct'),
