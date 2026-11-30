@@ -355,3 +355,25 @@ test('standalone current refuses sparse or malformed private skill inventories',
   sessionId:'skills-valid'});
  assert.deepEqual(valid.current().question.skillIds,['multiplication']);
 });
+
+test('standalone custom presentations refuse unsafe prompt and situation text',()=>{
+ const {engine,ref}=registry();
+ const controls=[
+  present=>{present.prompt='Bad '+String.fromCharCode(0x202e);},
+  present=>{present.stimulus='Bad'+String.fromCharCode(0x200b);},
+  present=>{present.prompt='Not'+String.fromCharCode(0x200d)+'joined';},
+  present=>{present.prompt='  ';},
+  present=>{present.stimulus=42;}
+ ];
+ for(const alter of controls){
+  const custom={present:(...args)=>{const p=engine.present(...args);
+   alter(p);return p;},assess:(...args)=>engine.assess(...args)};
+  const session=QuestionSession.create(custom,{mode:'train',refs:[ref]});
+  assert.throws(()=>session.current(),/Invalid question presentation/);
+ }
+ const custom={present:(...args)=>({...engine.present(...args),
+  prompt:'A teacher 👩🏽‍💻 helps 👨‍👩‍👧'}),
+  assess:(...args)=>engine.assess(...args)};
+ const good=QuestionSession.create(custom,{mode:'train',refs:[ref]});
+ assert.ok(good.current().question.prompt.includes('👩🏽‍💻'));
+});
