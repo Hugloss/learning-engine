@@ -259,3 +259,25 @@ test('direct public and protected envelope validators capture checked fields',()
  assert.equal(Public.validateProtectedQuestion(protectedPacket).prompt,
   'Safe prompt');
 });
+
+test('public projection bounds media and options before invoking map',()=>{
+ const hugeMedia=new Array(1000);
+ hugeMedia.map=()=>{throw Error('unbounded media map invoked');};
+ assert.throws(()=>Public.toPublicQuestion(source(),{
+  sessionId:'session-1',media:hugeMedia}),/Invalid public media list/);
+ const sparseMedia=[{id:'one',type:'image',url:'./diagram.png',
+  alt:'Illustration'},,];
+ assert.throws(()=>Public.toPublicQuestion(source(),{
+  sessionId:'session-1',media:sparseMedia}),/Invalid public media list/);
+ const q=source();
+ q.responseSpec.options=new Array(1000);
+ q.responseSpec.options.map=()=>{
+  throw Error('unbounded options map invoked');
+ };
+ assert.throws(()=>Public.toPublicQuestion(q,{sessionId:'session-1'}),
+  /Invalid public answer options/);
+ const short=source();
+ short.responseSpec.options=[{id:'one',label:'One'},,];
+ assert.throws(()=>Public.toPublicQuestion(short,{sessionId:'session-1'}),
+  /Invalid public answer options/);
+});
