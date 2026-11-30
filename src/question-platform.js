@@ -167,8 +167,11 @@
     function validateQuestion(question,expectedBank,expectedId){
       assert(obj(question)&&obj(question.ref),'Question missing reference');
       const ref=question.ref;
-      assert(validId(ref.bankId)&&validId(ref.id)&&Number.isSafeInteger(ref.revision)&&
-        ref.revision>=1,'Invalid question reference');
+      assert(Object.keys(ref).length===3&&
+        Object.hasOwn(ref,'bankId')&&Object.hasOwn(ref,'id')&&
+        Object.hasOwn(ref,'revision')&&validId(ref.bankId)&&validId(ref.id)&&
+        Number.isSafeInteger(ref.revision)&&ref.revision>=1,
+        'Invalid question reference');
       if(expectedBank!==undefined)assert(ref.bankId===expectedBank&&ref.id===expectedId,
         'Question escaped its bank: '+expectedBank+'/'+expectedId);
       assert(validText(question.prompt)&&

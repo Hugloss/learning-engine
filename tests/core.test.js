@@ -165,3 +165,28 @@ test('assessment results reject sparse criteria and skill evidence',()=>{
   /Incomplete assessment provenance/);
  assert.doesNotThrow(()=>Assessment.validateResult(result));
 });
+
+
+test('assessment contracts reject answer-bearing or noncanonical question references',()=>{
+ const base={bankId:'physics',id:'q-synthetic',revision:1};
+ const q={ref:base,responseSpec:{kind:'numeric'},
+  assessmentSpec:{kind:'numeric-exact',expected:42},
+  skillIds:['arithmetic'],reviewStatus:'reviewed'};
+ const grade=Assessment.fromEvaluator(q,{status:'correct'},
+  {id:'numeric',revision:1});
+ assert.deepEqual(grade.questionRef,base);
+ for(const bad of [
+  {...base,correctOptionId:'secret'},
+  {...base,privateBankPayload:'secret'},
+  {bankId:'physics',id:'q-synthetic'}
+ ]){
+  assert.throws(()=>Assessment.fromEvaluator({...q,ref:bad},
+   {status:'correct'},{id:'numeric',revision:1}),
+   /Invalid assessment question reference/);
+ }
+ const tampered={...grade,questionRef:{
+  ...grade.questionRef,privateAnswer:'secret'
+ }};
+ assert.throws(()=>Assessment.validateResult(tampered),
+  /Invalid assessment result reference/);
+});
