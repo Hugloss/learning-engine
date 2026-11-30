@@ -325,3 +325,24 @@ test('private policy result is captured before scope and answer-leak validation'
  assert.throws(()=>D.validateDecision({...response,target:escaped},expected),
   /Invalid bank-scoped question reference/);
 });
+
+test('private policy cannot expand caller-owned bank scope during recommendation',async()=>{
+ const mutableScope=['physics'];
+ let deliveredScope;
+ const port={id:'private-policy',revision:4,
+  async recommend(request){
+   deliveredScope=[...request.allowedBankIds];
+   mutableScope.push('medicine');
+   return {schemaVersion:D.DECISION_VERSION,
+    policyRef:{id:'private-policy',revision:4},
+    snapshotId:request.snapshotId,focus:request.focus,
+    action:'practice_similar',reasonCode:'needs_reinforcement',
+    target:{bankId:'medicine',id:'unapproved-target',revision:1}};
+  }};
+ await assert.rejects(()=>D.createCoordinator(port).recommend({
+  entries:[],focus:{bankId:'physics',skillId:'wave-speed'},
+  snapshotId:'scope-lock',allowedBankIds:mutableScope}),
+  /Decision selected a question outside admitted banks/);
+ assert.deepEqual(deliveredScope,['physics']);
+ assert.deepEqual(mutableScope,['physics','medicine']);
+});
