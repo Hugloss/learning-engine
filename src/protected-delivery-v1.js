@@ -79,7 +79,7 @@ function validStoredPlan(session){
   // Old compact completed-session metadata can lack the plan. For sessions
   // carrying a plan, validate that storage still matches the private
   // creation contract instead of trusting mutated refs and progress totals.
-  if(session.refs===undefined)return true;
+  if(session.refs===undefined)return session.phase==='completed';
   const refs=session.refs;
   if(!Array.isArray(refs)||refs.length<1||
      refs.length>defaults.maxQuestionsPerSession)return false;
