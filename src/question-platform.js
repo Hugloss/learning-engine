@@ -15,8 +15,11 @@
   // other registered consumers can present() directly without that wrapper.
   // Preserve multiline text and U+200D for legitimate joined emoji.
   const INVISIBLE=/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u00ad\u061c\u180e\u200b-\u200c\u200e-\u200f\u2028-\u202e\u2060\u2066-\u2069\ufeff]/u;
-  const validText=value=>typeof value==='string'&&
-    value.trim().length>0&&value.length<=4000&&!INVISIBLE.test(value);
+  // Only emoji sequences may use the zero-width joiner; invisible word joins are unsafe.
+  const EMOJI_JOINER=/\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier})?\u200D(?=\p{Extended_Pictographic})/gu;
+  const safeJoiners=value=>!value.replace(EMOJI_JOINER,'').includes('\u200D');
+    const validText=value=>typeof value==='string'&&
+    value.trim().length>0&&value.length<=4000&&!INVISIBLE.test(value)&&safeJoiners(value);
   const assert=(condition,message)=>{if(!condition)throw new Error(message);};
   function distinctOptionLabels(options){
     const labels=options.map(option=>option.label.normalize('NFC')
