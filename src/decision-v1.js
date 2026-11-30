@@ -223,8 +223,21 @@ function createCoordinator(policyPort=null){
    'Invalid session state');
   // Scope is a caller-owned mutable array. Capture it before any await;
   // a policy port must never gain authorization by mutating the source.
-  const banks=allowedBankIds===null?[focus.bankId]:
-   (Array.isArray(allowedBankIds)?[...allowedBankIds]:allowedBankIds);
+  // Only the caller's own indexed bank entries define authorization.
+  // An overridden Array iterator must not introduce additional bank IDs.
+  const banks=[];
+  if(allowedBankIds===null)banks.push(focus.bankId);
+  else{
+   assert(Array.isArray(allowedBankIds)&&
+    Number.isSafeInteger(allowedBankIds.length)&&
+    allowedBankIds.length>0&&allowedBankIds.length<=20,
+    'Invalid allowed-bank scope');
+   const count=allowedBankIds.length;
+   for(let index=0;index<count;index++){
+    assert(Object.hasOwn(allowedBankIds,index),'Invalid allowed-bank scope');
+    banks.push(allowedBankIds[index]);
+   }
+  }
   assert(denseArray(banks,20)&&banks.length>0&&
    banks.every(isToken)&&new Set(banks).size===banks.length&&
    banks.includes(focus.bankId),'Invalid allowed-bank scope');
