@@ -74,8 +74,17 @@ function initialState(){
   return {lastClockAt:null,lastRevealAt:null,starts:[],reveals:[],sessions:[]};
 }
 function validEventTimes(events,now){
-  return denseArray(events)&&events.every((time,index)=>Number.isSafeInteger(time)&&
-    time>=0&&time<=now&&(index===0||events[index-1]<=time));
+  if(!denseArray(events))return false;
+  // Validate every physical quota event: an overridden .every must not
+  // disguise a future, malformed or unsorted timestamp.
+  let previous=-1;
+  for(let index=0;index<events.length;index++){
+    const time=events[index];
+    if(!Number.isSafeInteger(time)||time<0||time>now||
+       time<previous)return false;
+    previous=time;
+  }
+  return true;
 }
 function validIssuedIds(values,pattern,maxItems){
   // Missing history is supported for older persisted sessions. Once
@@ -169,8 +178,10 @@ function cleanState(state,now){
       state.lastRevealAt===state.reveals.at(-1)),
     'storage_unavailable');
   state.lastClockAt=now;
-  state.starts=state.starts.filter(t=>t>now-DAY);
-  state.reveals=state.reveals.filter(t=>t>now-DAY);
+  // Keep the validated physical quota history; a stored .filter method is
+  // not allowed to erase previously admitted accounting events.
+  state.starts=Array.prototype.filter.call(state.starts,t=>t>now-DAY);
+  state.reveals=Array.prototype.filter.call(state.reveals,t=>t>now-DAY);
   state.sessions=state.sessions.filter(s=>s.expiresAt>now);
 }
 function safeProgress(session){
