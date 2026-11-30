@@ -118,3 +118,25 @@ test('sparse session plans fail before revealing any private question',()=>{
  assert.equal(valid.current().total,1);
  assert.equal(reveals,1);
 });
+
+
+test('sealed test rounds reject repeated canonical questions before private presentation',()=>{
+ const {engine,ref}=registry();
+ let presentations=0;
+ const tracked={present(...args){presentations++;return engine.present(...args)},
+  assess:(...args)=>engine.assess(...args),
+  assessDetailed:(...args)=>engine.assessDetailed(...args)};
+ for(const duplicated of [[ref,ref],[ref,{...ref,revision:2}]]){
+  assert.throws(()=>QuestionSession.create(tracked,{mode:'test',
+   refs:duplicated,sessionId:'sealed-round'}),
+   /Duplicate test question reference/);
+ }
+ assert.equal(presentations,0,'rejected exam cannot reveal its first item');
+ const practice=QuestionSession.create(tracked,{mode:'train',
+  refs:[ref,ref],sessionId:'review-round'});
+ assert.equal(practice.current().total,2);
+ assert.equal(presentations,2);
+ assert.equal(practice.answer(42).accepted,true);
+ practice.next();
+ assert.equal(practice.current().index,1);
+});
