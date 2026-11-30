@@ -79,3 +79,25 @@ test('sparse ordering arrays never count as complete graded responses',()=>{
   correctOrder:[,'step-two']}};
  assert.throws(()=>register(corrupted),/Invalid ordering answer/);
 });
+
+
+test('bank registration rejects sparse skill arrays and missing question IDs',()=>{
+ const ref={bankId:'synthetic',id:'sparse-list',revision:1};
+ const q={ref,prompt:'Synthetic?',skillIds:['reading'],
+  responseSpec:{kind:'single-choice',options:[
+   {id:'first',label:'One'},{id:'second',label:'Two'}]},
+  assessmentSpec:{kind:'single-choice',correctOptionId:'first'}};
+ const register=(question,ids=[ref.id])=>{
+  const platform=QuestionPlatform.createRegistry();
+  platform.register({describe:()=>({bankId:'synthetic',revision:1}),
+   listQuestionIds:()=>ids,getQuestion:()=>question});
+  return platform;
+ };
+ assert.throws(()=>register({...q,skillIds:new Array(1)}),
+  /Invalid question text or skills/);
+ assert.throws(()=>register(q,[,ref.id]),
+  /Invalid or duplicated question IDs/);
+ assert.throws(()=>register({...q,skillIds:Array(65).fill('reading')}),
+  /Invalid question text or skills/);
+ assert.equal(register(q).listQuestionRefs('synthetic').length,1);
+});
