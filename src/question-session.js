@@ -72,16 +72,23 @@
       // Only presentation-contract fields reach callers. An injected bank
       // presenter cannot append answer keys or forge the issued instance ID.
       const visible=row.visible,spec=visible?.responseSpec;
-      if(!visible||typeof visible!=='object'||!spec||
-         typeof spec.kind!=='string'||!validText(visible.prompt)||
-         (visible.stimulus!==null&&visible.stimulus!==undefined&&
-          !validText(visible.stimulus))||
-         !Array.isArray(visible.skillIds)||
-         visible.skillIds.length===0||visible.skillIds.length>64||
-         [...visible.skillIds].some(skill=>typeof skill!=='string'||
-           !refId.test(skill)))
+      if(!visible||typeof visible!=='object'||!spec)
         throw new Error('Invalid question presentation');
-      const kind=spec.kind,options=spec.options;
+      // Capture each field once. Private port getters must not change the
+      // values after they pass display and evidence checks.
+      const prompt=visible.prompt,stimulus=visible.stimulus;
+      const sourceSkills=visible.skillIds;
+      if(!validText(prompt)||
+         (stimulus!==null&&stimulus!==undefined&&!validText(stimulus))||
+         !Array.isArray(sourceSkills)||sourceSkills.length===0||
+         sourceSkills.length>64)
+        throw new Error('Invalid question presentation');
+      const skillIds=[...sourceSkills];
+      if(skillIds.some(skill=>typeof skill!=='string'||!refId.test(skill)))
+        throw new Error('Invalid question presentation');
+      const kind=spec.kind,options=spec.options,
+        selectionCount=spec.selectionCount;
+      if(typeof kind!=='string')throw new Error('Invalid question presentation');
       if((['single-choice','ordering','multi-select'].includes(kind)&&
           options===undefined)||(kind==='numeric'&&options!==undefined))
         throw new Error('Invalid question presentation');
@@ -108,17 +115,16 @@
         }
       }
       if(kind==='multi-select'&&(!exposedOptions||
-        !Number.isSafeInteger(spec.selectionCount)||spec.selectionCount<1||
-        spec.selectionCount>=exposedOptions.length))
+        !Number.isSafeInteger(selectionCount)||selectionCount<1||
+        selectionCount>=exposedOptions.length))
         throw new Error('Invalid question presentation');
       return {index,total:rounds.length,answered:row.grade!==null,question:{
         instanceId:row.instanceId,
         ref:{bankId:row.ref.bankId,id:row.ref.id,revision:row.ref.revision},
-        skillIds:[...visible.skillIds],prompt:visible.prompt,
-        stimulus:visible.stimulus??null,
+        skillIds,prompt,stimulus:stimulus??null,
         responseSpec:{kind,
           ...(exposedOptions===null?{}:{options:exposedOptions}),
-          ...(kind==='multi-select'?{selectionCount:spec.selectionCount}:{})}
+          ...(kind==='multi-select'?{selectionCount}:{})}
       }};
     }
     function answer(response,{assistance='unknown'}={}){

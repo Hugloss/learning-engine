@@ -406,3 +406,31 @@ test('standalone option projections validate IDs, labels, and selection counts',
  assert.equal(QuestionSession.create(correct,{mode:'train',refs:[ref]})
   .current().question.responseSpec.options.length,2);
 });
+
+test('standalone projections pin fields before validating injected getters',()=>{
+ const {engine,ref}=registry();
+ const make=alter=>QuestionSession.create({
+  present:(...args)=>{const p=engine.present(...args);alter(p);return p;},
+  assess:(...args)=>engine.assess(...args)},
+  {mode:'train',refs:[ref],sessionId:'getter-safe'}).current().question;
+ let n=0;
+ const prompt=make(p=>Object.defineProperty(p,'prompt',{get:()=>
+  ++n===1?'Safe prompt':'Hidden'+String.fromCharCode(0x202e)}));
+ assert.equal(prompt.prompt,'Safe prompt');
+ n=0;
+ const context=make(p=>Object.defineProperty(p,'stimulus',{get:()=>
+  ++n<=3?'Safe context':'Hidden'+String.fromCharCode(0x202e)}));
+ assert.equal(context.stimulus,'Safe context');
+ n=0;
+ const skills=make(p=>Object.defineProperty(p,'skillIds',{get:()=>
+  ++n<=4?['multiplication']:['forged-skill']}));
+ assert.deepEqual(skills.skillIds,['multiplication']);
+ n=0;
+ const count=make(p=>{
+  const spec={kind:'multi-select',options:[
+   {id:'public-one',label:'One'},{id:'public-two',label:'Two'}]};
+  Object.defineProperty(spec,'selectionCount',{get:()=>++n<=3?1:99});
+  p.responseSpec=spec;
+ });
+ assert.equal(count.responseSpec.selectionCount,1);
+});
