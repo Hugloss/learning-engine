@@ -251,6 +251,44 @@ function canonicalAnswer(response,optionMap,kind){
   return response.map(id=>optionMap[id]);
 }
 
+
+function validateActivePacket(session){
+ // Returning a resumed question AND grading one must validate the same
+ // persisted packet, plan identity and one-to-one canonical answer map.
+ try{
+  const current=session.current;
+  const packet=validateProtectedQuestion(current.packet);
+  const expected=session.refs?.[session.issued-1];
+  assert(packet.sessionId===session.id&&
+    packet.instanceId===current.instanceId&&
+    isObj(expected)&&isObj(current.ref)&&
+    expected.bankId===current.ref.bankId&&
+    expected.id===current.ref.id&&
+    expected.revision===current.ref.revision,
+    'storage_unavailable');
+  if(packet.responseSpec.kind==='numeric'){
+    assert(current.optionMap===null,'storage_unavailable');
+  }else{
+    const ids=packet.responseSpec.options.map(option=>option.id);
+    const answerMap=current.optionMap;
+    const canonical=ids.map(id=>answerMap?.[id]);
+    assert(isObj(answerMap)&&
+      Object.keys(answerMap).length===ids.length&&
+      ids.every(id=>Object.hasOwn(answerMap,id))&&
+      canonical.every(validToken)&&
+      new Set(canonical).size===ids.length&&
+      (session.issuedChoiceIds===undefined||
+       ids.every(id=>session.issuedChoiceIds.includes(id))),
+      'storage_unavailable');
+  }
+
+  assert(session.issuedInstanceIds===undefined||
+    session.issuedInstanceIds.includes(session.current.instanceId),
+    'storage_unavailable');
+  return packet;
+ }catch(_){throw reject('storage_unavailable')}
+}
+
 function createInMemoryStore(){
   const data=new Map(),locks=new Map();
   return {
@@ -367,37 +405,9 @@ function createProtectedDelivery({
       if(session.current&&!session.current.answered){
         // The stored packet is not a browser trust boundary. A corrupted or
         // mismatched persisted packet must never be replayed to a learner.
-        try{
-          const current=session.current;
-          const packet=validateProtectedQuestion(current.packet);
-          const expected=session.refs?.[session.issued-1];
-          assert(packet.sessionId===session.id&&
-            packet.instanceId===current.instanceId&&
-            isObj(expected)&&isObj(current.ref)&&
-            expected.bankId===current.ref.bankId&&
-            expected.id===current.ref.id&&
-            expected.revision===current.ref.revision,
-            'storage_unavailable');
-          if(packet.responseSpec.kind==='numeric'){
-            assert(current.optionMap===null,'storage_unavailable');
-          }else{
-            const ids=packet.responseSpec.options.map(option=>option.id);
-            const answerMap=current.optionMap;
-            const canonical=ids.map(id=>answerMap?.[id]);
-            assert(isObj(answerMap)&&
-              Object.keys(answerMap).length===ids.length&&
-              ids.every(id=>Object.hasOwn(answerMap,id))&&
-              canonical.every(validToken)&&
-              new Set(canonical).size===ids.length&&
-              (session.issuedChoiceIds===undefined||
-               ids.every(id=>session.issuedChoiceIds.includes(id))),
-              'storage_unavailable');
-          }
-          return {status:'question',question:clone(packet),
-            progress:safeProgress(session),resumed:true};
-        }catch(_){
-          throw reject('storage_unavailable');
-        }
+        const packet=validateActivePacket(session);
+        return {status:'question',question:clone(packet),
+          progress:safeProgress(session),resumed:true};
       }
       assert(session.issued<session.refs.length,'invalid_session_state');
       elapsedGate(state,at,settings);
@@ -455,11 +465,12 @@ function createProtectedDelivery({
         'question_not_active');
       if(item.answered)return {status:'already_recorded',
         progress:safeProgress(session)};
+      const verifiedPacket=validateActivePacket(session);
       assert(item.invalidSubmissions<settings.maxInvalidSubmissions,
         'invalid_answer_limit');
       let answer;
       try{
-        answer=validateAnswer(response,item.packet.responseSpec,
+        answer=validateAnswer(response,verifiedPacket.responseSpec,
           settings.maxAnswerBytes);
       }catch(error){
         // Validation errors are not a chance to enumerate correct answers.
@@ -473,7 +484,7 @@ function createProtectedDelivery({
         graded=await bank.grade({
           identity,ref:item.ref,instanceId:item.instanceId,
           answer:canonicalAnswer(answer,item.optionMap,
-            item.packet.responseSpec.kind),mode:session.mode
+            verifiedPacket.responseSpec.kind),mode:session.mode
         });
       }catch(_){throw reject('private_grading_unavailable')}
       assert(isObj(graded)&&[
