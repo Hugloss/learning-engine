@@ -48,13 +48,16 @@ function validateLimits(overrides){
   assert(values.maxRevealsPerDay>=values.maxRevealsPerHour,'invalid_limits');
   return Object.freeze(values);
 }
+// Authenticated tenant and subject IDs are opaque keys, not emoji text.
+// Reject format controls that can spoof, alias or obscure storage identities.
+const ID_CONTROL=/[\u0000-\u001f\u007f-\u009f\u00ad\u061c\u180e\u200b-\u200f\u2028-\u202e\u2060\u2066-\u2069\ufeff]/u;
 function validateIdentity(value){
   assert(isObj(value)&&typeof value.tenantId==='string'&&
     typeof value.subjectId==='string'&&
-    value.tenantId.length>0&&value.tenantId.length<=128&&
-    value.subjectId.length>0&&value.subjectId.length<=128&&
-    !/[\x00-\x1f\x7f]/.test(value.tenantId)&&
-    !/[\x00-\x1f\x7f]/.test(value.subjectId),'unauthorized');
+    value.tenantId.trim().length>0&&value.tenantId.length<=128&&
+    value.subjectId.trim().length>0&&value.subjectId.length<=128&&
+    !ID_CONTROL.test(value.tenantId)&&
+    !ID_CONTROL.test(value.subjectId),'unauthorized');
   // Do not persist or expose any other claim from an auth provider.
   return {tenantId:value.tenantId,subjectId:value.subjectId};
 }
