@@ -192,3 +192,24 @@ test('detailed assessment must match current question and be valid before gradin
   assert.equal(round.snapshot().answered,1);
  }
 });
+
+
+test('bank registration rejects private answer fields embedded in question refs',()=>{
+ const ref={bankId:'math',id:'q-synthetic',revision:1};
+ const base={ref,prompt:'Synthetic?',skillIds:['reading'],
+  responseSpec:{kind:'numeric'},assessmentSpec:{kind:'numeric-exact',expected:42}};
+ for(const bad of [
+  {...ref,correctOptionId:'secret'},
+  {...ref,assessmentSpec:{kind:'numeric-exact',expected:42}},
+  {bankId:'math',id:'q-synthetic'}
+ ]){
+  const reg=QuestionPlatform.createRegistry();
+  assert.throws(()=>reg.register({describe:()=>({bankId:'math',revision:1}),
+   listQuestionIds:()=>[ref.id],getQuestion:()=>({...base,ref:bad})}),
+   /Invalid question reference/);
+ }
+ const reg=QuestionPlatform.createRegistry();
+ assert.doesNotThrow(()=>reg.register({describe:()=>({bankId:'math',revision:1}),
+  listQuestionIds:()=>[ref.id],getQuestion:()=>base}));
+ assert.equal(reg.present(ref).ref.id,ref.id);
+});
