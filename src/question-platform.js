@@ -191,8 +191,19 @@
     function register(bank){
       assert(bank&&typeof bank.describe==='function'&&typeof bank.listQuestionIds==='function'&&
         typeof bank.getQuestion==='function','Invalid bank adapter');
-      const info=bank.describe();
-      assert(obj(info)&&validId(info.bankId)&&Number.isSafeInteger(info.revision)&&
+      const described=bank.describe();
+      assert(obj(described),'Invalid bank description');
+      // A private bank may describe operational metadata not approved for
+      // callers. Expose only the canonical public identity, captured from
+      // own data fields rather than dynamic or inherited getters.
+      const idField=Object.getOwnPropertyDescriptor(described,'bankId');
+      const revisionField=Object.getOwnPropertyDescriptor(described,'revision');
+      const info={
+        bankId:idField&&Object.hasOwn(idField,'value')?idField.value:null,
+        revision:revisionField&&Object.hasOwn(revisionField,'value')?
+          revisionField.value:null
+      };
+      assert(validId(info.bankId)&&Number.isSafeInteger(info.revision)&&
         info.revision>=1,'Invalid bank description');
       assert(!banks.has(info.bankId),'Bank already registered: '+info.bankId);
       const ids=bank.listQuestionIds();
@@ -210,7 +221,7 @@
         idSet.add(descriptor.value);
       }
       for(const id of admitted)validateQuestion(bank.getQuestion(id),info.bankId,id);
-      banks.set(info.bankId,{bank,info:{...info},ids:admitted,idSet});
+      banks.set(info.bankId,{bank,info:Object.freeze(info),ids:admitted,idSet});
       return {...info};
     }
     function bankInfo(){
