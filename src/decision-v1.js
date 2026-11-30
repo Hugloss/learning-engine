@@ -208,7 +208,10 @@ function createCoordinator(policyPort=null){
   assert(validSnapshotId(snapshotId),'Invalid snapshot identity');
   assert(['completed','in-progress','aborted'].includes(sessionStatus),
    'Invalid session state');
-  const banks=allowedBankIds===null?[focus.bankId]:allowedBankIds;
+  // Scope is a caller-owned mutable array. Capture it before any await;
+  // a policy port must never gain authorization by mutating the source.
+  const banks=allowedBankIds===null?[focus.bankId]:
+   (Array.isArray(allowedBankIds)?[...allowedBankIds]:allowedBankIds);
   assert(denseArray(banks,20)&&banks.length>0&&
    banks.every(isToken)&&new Set(banks).size===banks.length&&
    banks.includes(focus.bankId),'Invalid allowed-bank scope');
