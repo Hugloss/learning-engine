@@ -238,19 +238,43 @@
       const ref=canonicalRef(descriptor.value);
       if(expectedBank!==undefined)assert(ref.bankId===expectedBank&&ref.id===expectedId,
         'Question escaped its bank: '+expectedBank+'/'+expectedId);
-      assert(validText(question.prompt)&&
-        (question.stimulus===undefined||question.stimulus===null||
-         validText(question.stimulus))&&
-        physicalSkillIds(question.skillIds)!==null,
-        'Invalid question text or skills');
-      assert(obj(question.responseSpec)&&obj(question.assessmentSpec),'Missing response/assessment specification');
-      const evaluator=evaluators.get(question.responseSpec.kind);
-      assert(evaluator,'Unsupported response kind: '+question.responseSpec.kind);
+      // Capture what the learner may see before a private rubric/evaluator
+      // can mutate bank-owned fields. Never re-read changing prompt getters
+      // after their safe first value was validated.
+      const prompt=question.prompt,stimulus=question.stimulus,
+        skillIds=physicalSkillIds(question.skillIds);
+      assert(validText(prompt)&&
+        (stimulus===undefined||stimulus===null||validText(stimulus))&&
+        skillIds!==null,'Invalid question text or skills');
+      const spec=question.responseSpec,assessment=question.assessmentSpec;
+      assert(obj(spec)&&obj(assessment),'Missing response/assessment specification');
+      const kind=spec.kind,selectionCount=spec.selectionCount;
+      const choiceKind=['single-choice','ordering','multi-select'].includes(kind);
+      const optionError=kind==='single-choice'?'Invalid choice':
+        kind==='ordering'?'Invalid ordering option':
+        'Invalid multi-select option';
+      const options=choiceKind&&Array.isArray(spec.options)&&
+        spec.options.length>=2&&spec.options.length<=12?
+        physicalOptions(spec.options,optionError):null;
+      const evaluator=evaluators.get(kind);
+      assert(evaluator,'Unsupported response kind: '+kind);
       Assessment.validateDefinition(question);
       if(question.assessmentSpec.rubric&&evaluator.supportsRubric!==true)
-        throw new Error('Evaluator does not support authored rubric: '+question.responseSpec.kind);
+        throw new Error('Evaluator does not support authored rubric: '+kind);
       evaluator.validate(question);
-      return {question,ref};
+      if(choiceKind){
+        assert(options&&options.every(option=>validId(option.id)&&
+          validText(option.label))&&
+          new Set(options.map(option=>option.id)).size===options.length&&
+          distinctOptionLabels(options),
+          'Invalid question presentation');
+        if(kind==='multi-select')
+          assert(Number.isSafeInteger(selectionCount)&&
+            selectionCount>=1&&selectionCount<options.length,
+            'Invalid question presentation');
+      }
+      return {question,ref,prompt,stimulus:stimulus??null,
+        skillIds,kind,selectionCount,options};
     }
     function register(bank){
       assert(bank&&typeof bank.describe==='function'&&typeof bank.listQuestionIds==='function'&&
@@ -299,7 +323,7 @@
         return {...validated.ref};
       });
     }
-    function resolve(ref){
+    function resolveChecked(ref){
       const requested=canonicalRef(ref);
       const row=banks.get(requested.bankId);
       assert(row,'Unknown knowledge bank: '+requested.bankId);
@@ -313,8 +337,9 @@
       const validated=validateQuestion(question,requested.bankId,requested.id);
       assert(validated.ref.revision===requested.revision,
         'Question revision mismatch: '+requested.bankId+'/'+requested.id);
-      return question;
+      return validated;
     }
+    function resolve(ref){return resolveChecked(ref).question;}
     function seededOrder(options,seed,ref){
       assert(Number.isSafeInteger(seed)&&seed>=0&&seed<=4294967295,'Invalid random seed');
       const list=physicalOptions(options,'Invalid presentation choices');
@@ -330,28 +355,22 @@
     }
     function present(ref,{seed=0,instanceId=null}={}){
       const checked=canonicalRef(ref);
-      const question=resolve(checked);
-      const skillIds=physicalSkillIds(question.skillIds);
-      assert(skillIds!==null,'Invalid question text or skills');
-      const kind=question.responseSpec.kind;
-      const response=['single-choice','ordering','multi-select'].includes(kind)?
-        {kind,options:seededOrder(question.responseSpec.options,seed,checked),
-         ...(kind==='multi-select'?{selectionCount:question.responseSpec.selectionCount}:{})}:
+      const presentation=resolveChecked(checked);
+      const {kind,selectionCount,options,skillIds,prompt,stimulus}=presentation;
+      const response=options!==null?
+        {kind,options:seededOrder(options,seed,checked),
+         ...(kind==='multi-select'?{selectionCount}:{})}:
         {kind};
       return {
         instanceId:instanceId||checked.bankId+'/'+checked.id+'/'+checked.revision+'/'+seed,
-        ref:checked,skillIds,
-        prompt:question.prompt,stimulus:question.stimulus||null,responseSpec:response
+        ref:checked,skillIds,prompt,stimulus,responseSpec:response
       };
     }
     function assessDetailed(ref,response){
       const checked=canonicalRef(ref);
-      const question=resolve(checked);
-      const skillIds=physicalSkillIds(question.skillIds);
-      assert(skillIds!==null,'Invalid question text or skills');
-      const evaluator=evaluators.get(question.responseSpec.kind);
+      const {question,kind,skillIds}=resolveChecked(checked);
+      const evaluator=evaluators.get(kind);
       const raw=evaluator.grade(question,response);
-      const kind=question.responseSpec.kind;
       const builtin=['single-choice','numeric','ordering','multi-select'].includes(kind);
       // A custom evaluator can mutate its input while grading. Detailed
       // assessment provenance must retain canonical question and skills.
