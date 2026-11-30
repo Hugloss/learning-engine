@@ -164,14 +164,28 @@
       assert(!evaluators.has(kind),'Evaluator already registered: '+kind);
       evaluators.set(kind,evaluator);
     }
-    function validateQuestion(question,expectedBank,expectedId){
-      assert(obj(question)&&obj(question.ref),'Question missing reference');
-      const ref=question.ref;
-      assert(Object.keys(ref).length===3&&
-        Object.hasOwn(ref,'bankId')&&Object.hasOwn(ref,'id')&&
-        Object.hasOwn(ref,'revision')&&validId(ref.bankId)&&validId(ref.id)&&
-        Number.isSafeInteger(ref.revision)&&ref.revision>=1,
+    function canonicalRef(ref){
+      // A reference is a locator, never an arbitrary container for private
+      // answer data. Capture its own primitive identity without getters.
+      assert(obj(ref)&&Object.keys(ref).length===3,'Invalid question reference');
+      const checked={};
+      for(const field of ['bankId','id','revision']){
+        const descriptor=Object.getOwnPropertyDescriptor(ref,field);
+        assert(descriptor&&Object.hasOwn(descriptor,'value'),
+          'Invalid question reference');
+        checked[field]=descriptor.value;
+      }
+      assert(validId(checked.bankId)&&validId(checked.id)&&
+        Number.isSafeInteger(checked.revision)&&checked.revision>=1,
         'Invalid question reference');
+      return checked;
+    }
+    function validateQuestion(question,expectedBank,expectedId){
+      assert(obj(question),'Question missing reference');
+      const descriptor=Object.getOwnPropertyDescriptor(question,'ref');
+      assert(descriptor&&Object.hasOwn(descriptor,'value'),
+        'Question missing reference');
+      const ref=canonicalRef(descriptor.value);
       if(expectedBank!==undefined)assert(ref.bankId===expectedBank&&ref.id===expectedId,
         'Question escaped its bank: '+expectedBank+'/'+expectedId);
       assert(validText(question.prompt)&&
@@ -186,7 +200,7 @@
       if(question.assessmentSpec.rubric&&evaluator.supportsRubric!==true)
         throw new Error('Evaluator does not support authored rubric: '+question.responseSpec.kind);
       evaluator.validate(question);
-      return question;
+      return {question,ref};
     }
     function register(bank){
       assert(bank&&typeof bank.describe==='function'&&typeof bank.listQuestionIds==='function'&&
@@ -231,23 +245,24 @@
       assert(validId(bankId)&&banks.has(bankId),'Unknown knowledge bank: '+bankId);
       const row=banks.get(bankId);
       return row.ids.map(id=>{
-        const question=validateQuestion(row.bank.getQuestion(id),bankId,id);
-        return {...question.ref};
+        const validated=validateQuestion(row.bank.getQuestion(id),bankId,id);
+        return {...validated.ref};
       });
     }
     function resolve(ref){
-      assert(obj(ref)&&validId(ref.bankId)&&validId(ref.id)&&
-        Number.isSafeInteger(ref.revision)&&ref.revision>=1,'Invalid content reference');
-      const row=banks.get(ref.bankId);
-      assert(row,'Unknown knowledge bank: '+ref.bankId);
+      const requested=canonicalRef(ref);
+      const row=banks.get(requested.bankId);
+      assert(row,'Unknown knowledge bank: '+requested.bankId);
       // A question not registered in the bank's admitted inventory must
       // never be fetched, presented or graded, even when getQuestion() would
       // resolve a valid-looking revision on demand.
-      assert(row.idSet.has(ref.id),'Unknown question: '+ref.bankId+'/'+ref.id);
-      const question=row.bank.getQuestion(ref.id);
-      assert(question,'Unknown question: '+ref.bankId+'/'+ref.id);
-      validateQuestion(question,ref.bankId,ref.id);
-      assert(question.ref.revision===ref.revision,'Question revision mismatch: '+ref.bankId+'/'+ref.id);
+      assert(row.idSet.has(requested.id),
+        'Unknown question: '+requested.bankId+'/'+requested.id);
+      const question=row.bank.getQuestion(requested.id);
+      assert(question,'Unknown question: '+requested.bankId+'/'+requested.id);
+      const validated=validateQuestion(question,requested.bankId,requested.id);
+      assert(validated.ref.revision===requested.revision,
+        'Question revision mismatch: '+requested.bankId+'/'+requested.id);
       return question;
     }
     function seededOrder(options,seed,ref){
@@ -264,25 +279,29 @@
       return list;
     }
     function present(ref,{seed=0,instanceId=null}={}){
-      const question=resolve(ref);
+      const checked=canonicalRef(ref);
+      const question=resolve(checked);
       const kind=question.responseSpec.kind;
       const response=['single-choice','ordering','multi-select'].includes(kind)?
-        {kind,options:seededOrder(question.responseSpec.options,seed,question.ref),
+        {kind,options:seededOrder(question.responseSpec.options,seed,checked),
          ...(kind==='multi-select'?{selectionCount:question.responseSpec.selectionCount}:{})}:
         {kind};
       return {
-        instanceId:instanceId||question.ref.bankId+'/'+question.ref.id+'/'+question.ref.revision+'/'+seed,
-        ref:{...question.ref},skillIds:[...question.skillIds],
+        instanceId:instanceId||checked.bankId+'/'+checked.id+'/'+checked.revision+'/'+seed,
+        ref:checked,skillIds:[...question.skillIds],
         prompt:question.prompt,stimulus:question.stimulus||null,responseSpec:response
       };
     }
     function assessDetailed(ref,response){
-      const question=resolve(ref);
+      const checked=canonicalRef(ref);
+      const question=resolve(checked);
       const evaluator=evaluators.get(question.responseSpec.kind);
       const raw=evaluator.grade(question,response);
       const kind=question.responseSpec.kind;
       const builtin=['single-choice','numeric','ordering','multi-select'].includes(kind);
-      return Assessment.fromEvaluator(question,raw,{
+      // A custom evaluator can mutate its input while grading. Detailed
+      // assessment provenance must remain the already authorized locator.
+      return Assessment.fromEvaluator({...question,ref:checked},raw,{
         id:evaluator.id||kind,revision:evaluator.revision||1,
         source:builtin?'deterministic':'plugin'
       });
