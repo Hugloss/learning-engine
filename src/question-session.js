@@ -96,16 +96,20 @@
         throw new Error('Invalid assistance observation');
       const detailed=typeof registry.assessDetailed==='function'?
         registry.assessDetailed(row.ref,response):null;
-      // Never accept a forged or wrong-question detailed assessment, then
-      // discover its invalid provenance only at final session completion.
+      // A private assessment adapter may reuse or mutate its result object
+      // after grading. Freeze the accepted evidence by copying and rechecking
+      // the exact serialized value before changing the round state.
+      let captured=null;
       if(detailed!==null&&detailed!==undefined){
         Assessment.validateResult(detailed);
-        if(detailed.questionRef.bankId!==row.ref.bankId||
-           detailed.questionRef.id!==row.ref.id||
-           detailed.questionRef.revision!==row.ref.revision)
+        captured=JSON.parse(JSON.stringify(detailed));
+        Assessment.validateResult(captured);
+        if(captured.questionRef.bankId!==row.ref.bankId||
+           captured.questionRef.id!==row.ref.id||
+           captured.questionRef.revision!==row.ref.revision)
           throw new Error('Assessment question reference mismatch');
       }
-      const grade=detailed?{status:detailed.status}:registry.assess(row.ref,response);
+      const grade=captured?{status:captured.status}:registry.assess(row.ref,response);
       // A custom grading port must not manufacture accepted learning
       // evidence by returning an unknown or malformed outcome.
       if(!grade||typeof grade!=='object'||![
@@ -115,7 +119,7 @@
         throw new Error('Invalid question assessment result');
       if(['invalid','incomplete'].includes(grade.status))return {accepted:false,feedback:null};
       row.grade=grade;
-      row.assessment=detailed;
+      row.assessment=captured;
       row.assistance=assistance;
       return {accepted:true,feedback:mode==='train'?{...grade}:null};
     }
