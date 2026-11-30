@@ -30,6 +30,11 @@ function validateImage(row){
    typeof row.url==='string'&&row.url.length>0&&row.url.length<=1024,
    'Invalid static image asset');
  if(row.url.startsWith('https://')){
+  // URL() silently normalizes tabs/newlines and empty userinfo markers.
+  // Reject ambiguous raw inputs before parsing or rendering.
+  check(!/[\s\\\u0000-\u001f\u007f-\u009f]/u.test(row.url)&&
+    !row.url.slice(8).split(/[/?#]/,1)[0].includes('@'),
+    'Unsafe static image URL');
   let url;
   try{url=new URL(row.url)}catch(_){throw new Error('Invalid image URL')}
   // A public image locator is never a private-media capability or a link
