@@ -178,7 +178,7 @@
     };
   }
   function createEvidenceLedger(){
-    const attempts=new Map();
+    const attempts=new Map(),independentInstances=new Set();
     function record({attemptId,instanceId,mode,assistance='unknown',assessment,
       difficultyBand=null,activityKind=null,observedDay=null}){
       assert(typeof attemptId==='string'&&attemptId.length>0&&attemptId.length<=160&&
@@ -194,6 +194,10 @@
       assert(observedDay===null||(Number.isSafeInteger(observedDay)&&
         observedDay>=0&&observedDay<=200000),'Invalid observation day');
       validateResult(assessment);
+      const independent=assessment.outcome==='completed'&&assistance==='none'&&
+        ['reviewed','published'].includes(assessment.evidence.reviewStatus);
+      assert(!independent||!independentInstances.has(instanceId),
+        'Duplicate independently qualified question instance');
       const row={
         schemaVersion:EVIDENCE_VERSION,attemptId,instanceId,mode,assistance,
         questionRef:{...assessment.questionRef},
@@ -211,8 +215,10 @@
         ...(activityKind===null?{}:{activityKind}),
         ...(observedDay===null?{}:{observedDay})
       };
-      attempts.set(attemptId,copy(row));
-      return copy(row);
+      const saved=copy(row);
+      attempts.set(attemptId,saved);
+      if(independent)independentInstances.add(instanceId);
+      return copy(saved);
     }
     function entries(){return [...attempts.values()].map(copy);}
     function report({bankId=null,skillId=null}={}){

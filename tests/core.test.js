@@ -49,13 +49,33 @@ test('the evidence ledger refuses to report the same instance as two independent
  });
  const invalid=Assessment.createEvidenceLedger();
  record(invalid,'attempt-one','none');
- record(invalid,'attempt-two','none');
- assert.throws(()=>invalid.report({bankId:'physics',skillId:'wave-speed'}),
+ assert.throws(()=>record(invalid,'attempt-two','none'),
   /Duplicate independently qualified question instance/);
+ assert.equal(invalid.entries().length,1,'rejected replay must not poison the ledger');
+ assert.equal(invalid.report({bankId:'physics',skillId:'wave-speed'}).qualifiedIndependentAttempts,1);
  const legitimate=Assessment.createEvidenceLedger();
  record(legitimate,'attempt-one','none');
  record(legitimate,'attempt-two','retry');
  const report=legitimate.report({bankId:'physics',skillId:'wave-speed'});
  assert.equal(report.total,2);
  assert.equal(report.qualifiedIndependentAttempts,1);
+});
+
+
+test('same instance may be retried with assistance but not recorded as another independent result',()=>{
+ const q={ref:{bankId:'physics',id:'q-lesson',revision:1},
+  responseSpec:{kind:'numeric'},assessmentSpec:{kind:'numeric-exact',expected:42},
+  skillIds:['multiplication'],reviewStatus:'reviewed'};
+ const assessment=Assessment.fromEvaluator(q,{status:'correct'},
+  {id:'numeric',revision:1});
+ const ledger=Assessment.createEvidenceLedger();
+ for(const [attemptId,assistance] of [
+  ['attempt-first','none'],['attempt-hint','hint'],['attempt-retry','retry']
+ ])ledger.record({attemptId,instanceId:'same-instance',mode:'train',
+  assistance,assessment});
+ assert.equal(ledger.report({bankId:'physics'}).qualifiedIndependentAttempts,1);
+ assert.throws(()=>ledger.record({attemptId:'attempt-second',instanceId:'same-instance',
+  mode:'train',assistance:'none',assessment}),/Duplicate independently qualified/);
+ assert.deepEqual(ledger.entries().map(item=>item.attemptId),
+  ['attempt-first','attempt-hint','attempt-retry']);
 });
