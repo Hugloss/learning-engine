@@ -128,7 +128,16 @@ function toPublicQuestion(presentation,{sessionId,media=[]}={}){
  check(plain(presentation)&&plain(presentation.responseSpec),
   'Invalid question presentation');
  const responseSpec=presentation.responseSpec;
- check(Array.isArray(media),'Invalid public media list');
+ // Reject a massive or holey caller collection BEFORE invoking Array.map.
+ // Both limits are part of the public v1 envelope contract.
+ const denseList=items=>Array.isArray(items)&&
+  Array.from({length:items.length},(_,index)=>
+   Object.hasOwn(items,index)).every(Boolean);
+ check(denseList(media)&&media.length<=6,'Invalid public media list');
+ if(['single-choice','ordering','multi-select'].includes(responseSpec.kind))
+  check(denseList(responseSpec.options)&&
+   responseSpec.options.length>=2&&responseSpec.options.length<=12,
+   'Invalid public answer options');
  const publicResponse={
   kind:responseSpec.kind,
   ...(['single-choice','ordering','multi-select'].includes(responseSpec.kind)?
