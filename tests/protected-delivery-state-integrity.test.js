@@ -188,3 +188,25 @@ test('sparse quota event and account session histories fail before cleanup',asyn
  const ordinary={...clean(),lastClockAt:900000,starts:[800000]};
  assert.equal((await start(ordinary)).status,'started');
 });
+
+test('persisted quota event validators ignore overridden every',async()=>{
+ const state={...clean(),lastClockAt:900000,starts:[900000,1000001]};
+ let calls=0;
+ state.starts.every=()=>{calls++;return true};
+ await assert.rejects(()=>start(state),
+  error=>error.code==='storage_unavailable');
+ assert.equal(calls,0,'stored custom every must not bypass timestamp validation');
+ const older={...clean(),lastClockAt:900000,starts:[900001,900000]};
+ older.starts.every=()=>true;
+ await assert.rejects(()=>start(older),
+  error=>error.code==='storage_unavailable');
+});
+test('persisted quota history cannot override filter to erase prior starts',async()=>{
+ const state={...clean(),lastClockAt:900000,
+  starts:[900000,900001]};
+ let filtered=0;
+ state.starts.filter=()=>{filtered++;return []};
+ await assert.rejects(()=>start(state),
+  error=>error.code==='session_quota');
+ assert.equal(filtered,0,'previous starts must survive the custom filter');
+});
