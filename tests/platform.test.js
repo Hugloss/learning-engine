@@ -250,3 +250,29 @@ test('session presentation refuses sparse choices before a partial current view'
  assert.throws(()=>session.current(),/Invalid question presentation/);
  assert.equal(session.snapshot().answered,0);
 });
+
+
+test('session refs reject extra private fields before any question is presented',()=>{
+ const {engine,ref}=registry();
+ let presentations=0;
+ const tracked={present(...args){presentations++;return engine.present(...args)},
+  assess:(...args)=>engine.assess(...args),
+  assessDetailed:(...args)=>engine.assessDetailed(...args)};
+ for(const wrong of [
+  {...ref,privateAnswer:'should-not-serialize'},
+  {...ref,assessmentSpec:{kind:'numeric-exact',expected:42}},
+  {bankId:ref.bankId,id:ref.id},
+  {...ref,revision:0}
+ ]){
+  assert.throws(()=>QuestionSession.create(tracked,{mode:'train',
+   refs:[wrong],sessionId:'private-reference'}),
+   /Invalid question reference/);
+ }
+ assert.equal(presentations,0);
+ const round=QuestionSession.create(tracked,{mode:'train',refs:[ref],
+  sessionId:'ordinary-reference'});
+ assert.deepEqual(round.snapshot().refs,[ref]);
+ assert.equal(round.answer(42).accepted,true);
+ round.next();
+ assert.deepEqual(round.finish().outcomes[0].ref,ref);
+});
