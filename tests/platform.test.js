@@ -101,3 +101,20 @@ test('bank registration rejects sparse skill arrays and missing question IDs',()
   /Invalid question text or skills/);
  assert.equal(register(q).listQuestionRefs('synthetic').length,1);
 });
+
+
+test('sparse session plans fail before revealing any private question',()=>{
+ const {engine,ref}=registry();
+ let reveals=0;
+ const tracked={present(...args){reveals++;return engine.present(...args)},
+  assess:(...args)=>engine.assess(...args),
+  assessDetailed:(...args)=>engine.assessDetailed(...args)};
+ const sparse=[ref,,];
+ assert.throws(()=>QuestionSession.create(tracked,{mode:'test',refs:sparse,
+  sessionId:'synthetic-exam'}),/Invalid round size/);
+ assert.equal(reveals,0,'a partial plan must not reveal private questions');
+ const valid=QuestionSession.create(tracked,{mode:'test',refs:[ref],
+  sessionId:'synthetic-exam'});
+ assert.equal(valid.current().total,1);
+ assert.equal(reveals,1);
+});

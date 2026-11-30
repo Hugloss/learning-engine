@@ -12,7 +12,12 @@
     if(!registry||typeof registry.present!=='function'||typeof registry.assess!=='function')
       throw new Error('Question registry is required');
     if(!['train','test'].includes(mode))throw new Error('Unsupported game mode');
-    if(!Array.isArray(refs)||refs.length===0||refs.length>100)throw new Error('Invalid round size');
+    if(!Array.isArray(refs)||refs.length===0||refs.length>100)
+      throw new Error('Invalid round size');
+    // Array.map skips missing slots, so a sparse plan could create a session
+    // with an unanswerable later round. Check every slot before presentation.
+    for(let i=0;i<refs.length;i++)if(!Object.hasOwn(refs,i))
+      throw new Error('Invalid round size');
     if(!Number.isSafeInteger(seed)||seed<0||seed>4294967295)throw new Error('Invalid round seed');
     if(typeof sessionId!=='string'||!sessionId||sessionId.length>128)throw new Error('Invalid session ID');
     const rounds=refs.map((ref,index)=>({
