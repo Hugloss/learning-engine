@@ -170,3 +170,21 @@ test('implausible persisted quota history lengths and expiries fail closed',asyn
  }]};
  assert.equal((await start(allowed)).status,'started');
 });
+
+
+test('sparse quota event and account session histories fail before cleanup',async()=>{
+ const cases=[
+  {...clean(),lastClockAt:900000,starts:[,]},
+  {...clean(),lastClockAt:900000,starts:[800000,,]},
+  {...clean(),lastClockAt:900000,reveals:[,]},
+  {...clean(),sessions:[,]},
+  {...clean(),sessions:[{
+   id:'old-session',phase:'completed',expiresAt:now+60000
+  },,]}
+ ];
+ for(const state of cases)
+  await assert.rejects(()=>start(state),
+   error=>error.code==='storage_unavailable');
+ const ordinary={...clean(),lastClockAt:900000,starts:[800000]};
+ assert.equal((await start(ordinary)).status,'started');
+});
