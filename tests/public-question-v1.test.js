@@ -209,3 +209,25 @@ test('public projection rejects disguised text joiners but accepts joined emoji'
  q.responseSpec.options[0].label='❤️‍🔥';
  assert.equal(Public.toPublicQuestion(q,{sessionId:'demo'}).prompt,q.prompt);
 });
+
+
+test('session and instance envelopes refuse controls and noncanonical IDs',()=>{
+ for(const bad of [' ',' session','session ','session\u202e',
+  'session\u200d','session\u0085','session\u00ad']){
+  assert.throws(()=>Public.toPublicQuestion(source(),{sessionId:bad}),
+   /Invalid public question envelope/);
+  const q=source();q.instanceId=bad;
+  assert.throws(()=>Public.toPublicQuestion(q,{sessionId:'safe-session'}),
+   /Invalid public question envelope/);
+ }
+ const q=source();q.instanceId='lesson:ö-1';
+ assert.equal(Public.toPublicQuestion(q,{sessionId:'class:ö'}).instanceId,'lesson:ö-1');
+ for(const key of ['sessionId','instanceId']){
+  const bad={schemaVersion:'learning-protected-question.v1',
+   sessionId:'session-safe',instanceId:'instance-safe',
+   prompt:'Vilken färg?',responseSpec:{kind:'numeric'}};
+  bad[key]='hidden\u2066';
+  assert.throws(()=>Public.validateProtectedQuestion(bad),
+   /Invalid protected question envelope/);
+ }
+});
