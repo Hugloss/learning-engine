@@ -58,6 +58,13 @@
       const detailed=typeof registry.assessDetailed==='function'?
         registry.assessDetailed(row.ref,response):null;
       const grade=detailed?{status:detailed.status}:registry.assess(row.ref,response);
+      // A custom grading port must not manufacture accepted learning
+      // evidence by returning an unknown or malformed outcome.
+      if(!grade||typeof grade!=='object'||![
+        'correct','incorrect','partial','needs-review','ungraded',
+        'invalid','incomplete'
+      ].includes(grade.status))
+        throw new Error('Invalid question assessment result');
       if(['invalid','incomplete'].includes(grade.status))return {accepted:false,feedback:null};
       row.grade=grade;
       row.assessment=detailed;
