@@ -296,3 +296,25 @@ test('standalone session IDs must also be valid evidence instance keys',()=>{
  assert.equal(valid.current().question.instanceId,'class:ö-lesson:0');
  assert.equal(reads,1);
 });
+
+test('standalone sessions capture detailed evidence before an assessor can mutate it',()=>{
+ const {engine,ref}=registry();
+ const detailed=engine.assessDetailed(ref,42);
+ const adapter={present:(...args)=>engine.present(...args),
+  assess:(...args)=>engine.assess(...args),
+  assessDetailed:()=>detailed};
+ const round=QuestionSession.create(adapter,{mode:'train',
+  refs:[ref],sessionId:'captured-assessment'});
+ assert.equal(round.answer(42).accepted,true);
+ detailed.evidence.skillIds[0]='forged-skill';
+ detailed.evaluation.level='incorrect';
+ detailed.evaluation.reason='A later private mutation';
+ round.next();
+ const result=round.finish();
+ assert.equal(result.correct,1);
+ assert.deepEqual(result.assessments[0].evidence.skillIds,['multiplication']);
+ assert.equal(result.assessments[0].evaluation.level,'correct');
+ assert.equal(result.assessments[0].evaluation.reason,undefined);
+ assert.equal(result.evidence[0].assessment.evidence.skillIds[0],
+  'multiplication');
+});
