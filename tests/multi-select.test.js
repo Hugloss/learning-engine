@@ -32,6 +32,7 @@ test('unordered multi-select assessment is exact but order-insensitive',()=>{
  const result=engine.assessDetailed(ref,['private-feather','private-gem']);
  assert.equal(result.evaluation.level,'correct');
  assert.equal(result.evaluator.id,'multi-select');
+ assert.equal(result.evaluator.source,'deterministic');
  assert.equal(JSON.stringify(result).includes('private-feather'),false);
 });
 test('duplicate, short, oversized and unknown responses are invalid',()=>{
