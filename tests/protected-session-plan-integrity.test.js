@@ -120,3 +120,13 @@ test('valid current completed or pending state retains existing session rules',a
  await assert.rejects(()=>createWith([active]),
   error=>error.code==='active_session_exists');
 });
+
+
+test('sparse persisted private plans cannot masquerade as completed sessions',async()=>{
+ const row=existingSession();
+ row.refs=[{bankId:'physics',id:'question-one',revision:1},,];
+ row.issued=2;row.answered=2;row.counts.correct=2;
+ await assert.rejects(()=>createWith([row]),
+  error=>error.code==='storage_unavailable');
+ assert.equal((await createWith([existingSession()])).status,'started');
+});
