@@ -131,7 +131,11 @@ function validStoredPlan(session){
 }
 function cleanState(state,now){
   assert(isObj(state)&&Array.isArray(state.starts)&&Array.isArray(state.reveals)&&
-    Array.isArray(state.sessions),'storage_unavailable');
+    Array.isArray(state.sessions)&&
+    // These ceilings are the maximum permitted configuration across seven
+    // days, not an attempt to loosen the per-account rate limits.
+    state.starts.length<=24&&state.reveals.length<=3000&&
+    state.sessions.length<=168,'storage_unavailable');
   assert((state.lastClockAt===null||Number.isSafeInteger(state.lastClockAt)&&
     state.lastClockAt>=0)&&
     (state.lastRevealAt===null||Number.isSafeInteger(state.lastRevealAt)&&
@@ -145,6 +149,7 @@ function cleanState(state,now){
     typeof session.id==='string'&&session.id.length>0&&
     session.id.length<=128&&!sessionIds.has(session.id)&&
     Number.isSafeInteger(session.expiresAt)&&session.expiresAt>=0&&
+    session.expiresAt<=now+7*DAY&&
     ['active','completed'].includes(session.phase)&&
     validStoredPlan(session)&&
     (sessionIds.add(session.id),true)&&
