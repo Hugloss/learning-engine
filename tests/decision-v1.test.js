@@ -180,3 +180,25 @@ test('evidence provenance is required and cross-bank assessments fail closed',()
  badEvaluator[0].evaluator.revision=0;
  assert.throws(()=>D.evidenceView({entries:badEvaluator,focus}),/provenance/);
 });
+
+test('duplicate and oversized rubric observations cannot inflate criterion needs',()=>{
+ const store=ledger();add(store,'criterion');
+ const row=store.entries()[0];
+ row.rubricRef={id:'observation-rubric',revision:1};
+ row.evaluation.criteria=[
+  {id:'understanding',level:'incorrect'},
+  {id:'understanding',level:'incorrect'}
+ ];
+ assert.throws(()=>D.evidenceView({entries:[row],focus}),/Invalid learning evidence/);
+ row.evaluation.criteria=Array.from({length:33},(_,i)=>({
+  id:'criterion-'+i,level:'incorrect'
+ }));
+ assert.throws(()=>D.evidenceView({entries:[row],focus}),/Invalid learning evidence/);
+ row.evaluation.criteria=[
+  {id:'understanding',level:'incorrect'},
+  {id:'clarity',level:'partial'}
+ ];
+ const view=D.evidenceView({entries:[row],focus});
+ assert.equal(view.criterionNeeds.understanding,1);
+ assert.equal(view.criterionNeeds.clarity,1);
+});
