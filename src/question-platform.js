@@ -21,6 +21,13 @@
   const validText=value=>typeof value==='string'&&
     value.trim().length>0&&value.length<=4000&&!INVISIBLE.test(value)&&safeJoiners(value);
   const assert=(condition,message)=>{if(!condition)throw new Error(message);};
+  // Array.every/some skip holes: sparse ordering responses must never be
+  // accepted as complete answers or as authored answer keys.
+  function denseArray(value){
+    if(!Array.isArray(value))return false;
+    for(let i=0;i<value.length;i++)if(!Object.hasOwn(value,i))return false;
+    return true;
+  }
   function distinctOptionLabels(options){
     const labels=options.map(option=>option.label.normalize('NFC')
       .toLocaleLowerCase('sv-SE').trim().replace(/\s+/gu,' '));
@@ -63,14 +70,14 @@
         }
         assert(distinctOptionLabels(options),'Duplicate ordering option label');
         const expected=question.assessmentSpec.correctOrder;
-        assert(question.assessmentSpec.kind==='ordering'&&Array.isArray(expected)&&
+        assert(question.assessmentSpec.kind==='ordering'&&denseArray(expected)&&
           expected.length===options.length&&new Set(expected).size===ids.size&&
           expected.every(id=>ids.has(id)),'Invalid ordering answer');
       },
       grade(question,response){
         const expected=question.assessmentSpec.correctOrder;
         const ids=new Set(question.responseSpec.options.map(row=>row.id));
-        if(!Array.isArray(response)||response.length!==expected.length||
+        if(!denseArray(response)||response.length!==expected.length||
           new Set(response).size!==expected.length||response.some(id=>!ids.has(id)))
           return {status:'invalid'};
         return {status:response.every((id,index)=>id===expected[index])?'correct':'incorrect'};
@@ -96,14 +103,14 @@
         const count=spec.selectionCount,expected=question.assessmentSpec.correctOptionIds;
         assert(question.assessmentSpec.kind==='multi-select'&&
           Number.isSafeInteger(count)&&count>=1&&count<options.length&&
-          Array.isArray(expected)&&expected.length===count&&
+          denseArray(expected)&&expected.length===count&&
           new Set(expected).size===count&&expected.every(id=>ids.has(id)),
           'Invalid multi-select answer definition');
       },
       grade(question,response){
         const spec=question.responseSpec,expected=question.assessmentSpec.correctOptionIds;
         const ids=new Set(spec.options.map(row=>row.id));
-        if(!Array.isArray(response)||response.length!==spec.selectionCount||
+        if(!denseArray(response)||response.length!==spec.selectionCount||
           new Set(response).size!==response.length||
           response.some(id=>typeof id!=='string'||!ids.has(id)))
           return {status:'invalid'};

@@ -111,3 +111,15 @@ test('test-mode mini-game assessment remains sealed until completed',()=>{
  assert.equal(result.correct,1);
  assert.equal(result.assessmentSummary.total,1);
 });
+
+
+test('sparse multi-select responses and authored keys are rejected',()=>{
+ const engine=registry();
+ for(const response of [[,'private-feather'],['private-gem',,]]){
+  assert.equal(engine.assess(ref,response).status,'invalid');
+ }
+ const authored=question();
+ authored.assessmentSpec.correctOptionIds=[,'private-feather'];
+ assert.throws(()=>registry(authored),/Invalid multi-select answer definition/);
+ assert.equal(engine.assess(ref,['private-gem','private-feather']).status,'correct');
+});
