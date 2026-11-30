@@ -111,13 +111,16 @@ function validStoredPlan(session){
   if(!denseArray(refs)||refs.length<1||
      refs.length>defaults.maxQuestionsPerSession)return false;
   const bankId=refs[0]?.bankId,seen=new Set();
-  if(!validToken(bankId)||!refs.every(ref=>{
+  if(!validToken(bankId))return false;
+  // Do not allow stored Array.every to certify a corrupted private plan.
+  // The actual refs must all share the captured bank and have unique IDs.
+  for(let index=0;index<refs.length;index++){
+    const ref=refs[index];
     if(!isObj(ref)||ref.bankId!==bankId||!validToken(ref.id)||
        !Number.isSafeInteger(ref.revision)||ref.revision<1||
        seen.has(ref.id))return false;
     seen.add(ref.id);
-    return true;
-  }))return false;
+  }
   if(!['train','test'].includes(session.mode)||
      !Number.isSafeInteger(session.issued)||session.issued<0||
      session.issued>refs.length||
