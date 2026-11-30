@@ -251,14 +251,19 @@ function opaquePresentation(spec){
       spec.selectionCount>=1&&spec.selectionCount<spec.options.length,
       'unsafe_public_projection');
   const ids=new Set(),map=Object.create(null),options=[];
-  for(const option of spec.options){
-    assert(isObj(option)&&validToken(option.id)&&
-      typeof option.label==='string'&&option.label.trim().length>0&&
-      !ids.has(option.id),'unsafe_public_projection');
-    ids.add(option.id);
+  // Private option arrays may have overridden iterators or changing getters.
+  // Read each physical option ID/label once before assigning an opaque ID.
+  for(let index=0;index<spec.options.length;index++){
+    assert(Object.hasOwn(spec.options,index),'unsafe_public_projection');
+    const option=spec.options[index];
+    const id=option?.id,label=option?.label;
+    assert(isObj(option)&&validToken(id)&&
+      typeof label==='string'&&label.trim().length>0&&
+      !ids.has(id),'unsafe_public_projection');
+    ids.add(id);
     const opaque='choice-'+randomBytes(16).toString('hex');
-    map[opaque]=option.id;
-    options.push({id:opaque,label:option.label});
+    map[opaque]=id;
+    options.push({id:opaque,label});
   }
   // Randomize presentation order without changing the private grader's
   // canonical option IDs or the correct ordered sequence.
