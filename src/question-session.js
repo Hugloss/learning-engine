@@ -18,6 +18,19 @@
     // with an unanswerable later round. Check every slot before presentation.
     for(let i=0;i<refs.length;i++)if(!Object.hasOwn(refs,i))
       throw new Error('Invalid round size');
+    // In a sealed test, replaying the same canonical question with a
+    // different revision or seed does not create independent evidence.
+    // Training may intentionally repeat questions; preserve that behavior.
+    if(mode==='test'){
+      const seen=new Set();
+      for(const ref of refs){
+        if(!ref||typeof ref.bankId!=='string'||typeof ref.id!=='string')
+          throw new Error('Invalid test question reference');
+        const key=ref.bankId+'/'+ref.id;
+        if(seen.has(key))throw new Error('Duplicate test question reference');
+        seen.add(key);
+      }
+    }
     if(!Number.isSafeInteger(seed)||seed<0||seed>4294967295)throw new Error('Invalid round seed');
     if(typeof sessionId!=='string'||!sessionId||sessionId.length>128)throw new Error('Invalid session ID');
     const rounds=refs.map((ref,index)=>({
