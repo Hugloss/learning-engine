@@ -199,6 +199,15 @@ function cleanState(state,now){
     (reveals.length===0||
       state.lastRevealAt===reveals.at(-1)),
     'storage_unavailable');
+  // Validation of physical IDs is not enough if later collision checks can
+  // still invoke a stored iterator or .includes from the original adapter.
+  // Replace those histories with bounded plain arrays before any operation.
+  for(const session of sessions){
+   if(session.issuedChoiceIds!==undefined)
+    session.issuedChoiceIds=capture(session.issuedChoiceIds);
+   if(session.issuedInstanceIds!==undefined)
+    session.issuedInstanceIds=capture(session.issuedInstanceIds);
+  }
   state.lastClockAt=now;
   // Keep the validated physical quota history; a stored .filter method is
   // not allowed to erase previously admitted accounting events.
