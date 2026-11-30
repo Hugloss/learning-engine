@@ -333,10 +333,14 @@ function createProtectedDelivery({
           }else{
             const ids=packet.responseSpec.options.map(option=>option.id);
             const answerMap=current.optionMap;
+            const canonical=ids.map(id=>answerMap?.[id]);
             assert(isObj(answerMap)&&
               Object.keys(answerMap).length===ids.length&&
-              ids.every(id=>typeof answerMap[id]==='string'&&
-                validToken(answerMap[id])),
+              ids.every(id=>Object.hasOwn(answerMap,id))&&
+              canonical.every(validToken)&&
+              new Set(canonical).size===ids.length&&
+              (session.issuedChoiceIds===undefined||
+               ids.every(id=>session.issuedChoiceIds.includes(id))),
               'storage_unavailable');
           }
           return {status:'question',question:clone(packet),
