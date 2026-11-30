@@ -31,6 +31,12 @@ const validEvidenceKey=value=>typeof value==='string'&&
  value.trim().length>0&&value===value.trim()&&value.length<=160&&
   !EVIDENCE_ID_CONTROL.test(value);
 
+// Snapshot IDs bind trusted policy decisions to one evidence version.
+// Treat them as opaque keys, never text with invisible formatting.
+const SNAPSHOT_CONTROLS=/[\u0000-\u001f\u007f-\u009f\u00ad\u061c\u180e\u200b-\u200f\u2028-\u202e\u2060\u2066-\u2069\ufeff]/u;
+const validSnapshotId=value=>typeof value==='string'&&value.length<=128&&
+ value.trim().length>0&&value===value.trim()&&!SNAPSHOT_CONTROLS.test(value);
+
 function validateRef(ref){
  assert(onlyKeys(ref,['bankId','id','revision'])&&isToken(ref.bankId)&&
   isToken(ref.id)&&Number.isSafeInteger(ref.revision)&&ref.revision>=1,
@@ -154,7 +160,7 @@ function validateDecision(row,expected){
  assert(onlyKeys(row.policyRef,['id','revision'])&&isToken(row.policyRef.id)&&
   Number.isSafeInteger(row.policyRef.revision)&&row.policyRef.revision>=1,
   'Invalid decision policy reference');
- assert(row.snapshotId===expected.snapshotId&&
+ assert(validSnapshotId(row.snapshotId)&&row.snapshotId===expected.snapshotId&&
   row.policyRef.id===expected.policyRef.id&&
   row.policyRef.revision===expected.policyRef.revision,
   'Stale or mismatched private policy decision');
@@ -185,8 +191,7 @@ function createCoordinator(policyPort=null){
  async function recommend({entries,focus,snapshotId,sessionStatus='completed',
   allowedBankIds=null}){
   validateFocus(focus);
-  assert(typeof snapshotId==='string'&&snapshotId.length>0&&
-   snapshotId.length<=128,'Invalid snapshot identity');
+  assert(validSnapshotId(snapshotId),'Invalid snapshot identity');
   assert(['completed','in-progress','aborted'].includes(sessionStatus),
    'Invalid session state');
   const banks=allowedBankIds===null?[focus.bankId]:allowedBankIds;
