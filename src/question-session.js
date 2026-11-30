@@ -67,7 +67,7 @@
       throw new Error('Invalid session ID');
     const rounds=safeRefs.map((ref,index)=>{
       const instanceId=sessionId+':'+index;
-      return {ref:{...ref},instanceId,
+      return {ref:Object.freeze({...ref}),instanceId,
         // The injected presenter receives its own copy, never the canonical
         // reference held for grading, session evidence and final outcomes.
         visible:registry.present({...ref},{seed:(seed+index)>>>0,instanceId}),
@@ -143,7 +143,7 @@
       if(!['unknown','none','hint','retry','revealed'].includes(assistance))
         throw new Error('Invalid assistance observation');
       const detailed=typeof registry.assessDetailed==='function'?
-        registry.assessDetailed(row.ref,response):null;
+        registry.assessDetailed({...row.ref},response):null;
       // A private assessment adapter may reuse or mutate its result object
       // after grading. Freeze the accepted evidence by copying and rechecking
       // the exact serialized value before changing the round state.
@@ -158,7 +158,7 @@
           throw new Error('Assessment question reference mismatch');
       }
       const rawGrade=captured?{status:captured.status}:
-        registry.assess(row.ref,response);
+        registry.assess({...row.ref},response);
       // Only a validated grading status can become feedback or final
       // evidence. Never retain assessor-owned objects or extra private keys.
       const status=rawGrade?.status;
