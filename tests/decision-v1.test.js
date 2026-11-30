@@ -389,3 +389,26 @@ test('private policy cannot relabel its identity after coordinator creation',asy
   snapshotId:'identity-lock'}),
   /Stale or mismatched private policy decision/);
 });
+
+test('decision evidence snapshots cannot acquire reviewed status after validation',()=>{
+ const store=ledger();
+ add(store,'unreviewed','correct',{
+  assessment:assessment('correct','q-draft','draft')});
+ const row=store.entries()[0];
+ let reads=0;
+ Object.defineProperty(row,'reviewStatus',{enumerable:true,
+  get:()=>++reads<=2?'draft':'reviewed'});
+ const view=D.evidenceView({entries:[row],focus});
+ assert.equal(view.qualifiedIndependentAttempts,0);
+ assert.equal(view.unreviewedObservations,1);
+ assert.equal(view.observedAttempts,1);
+});
+test('decision evidence captures focus before reading external source getters',()=>{
+ const changed={bankId:'physics'};
+ let reads=0;
+ Object.defineProperty(changed,'skillId',{enumerable:true,
+  get:()=>++reads===1?'wave-speed':'hidden-skill'});
+ const view=D.evidenceView({entries:[],focus:changed});
+ assert.equal(view.focus.skillId,'wave-speed');
+ assert.equal(view.observedAttempts,0);
+});
