@@ -91,6 +91,7 @@ function cleanState(state,now){
     typeof session.id==='string'&&session.id.length>0&&
     session.id.length<=128&&!sessionIds.has(session.id)&&
     Number.isSafeInteger(session.expiresAt)&&session.expiresAt>=0&&
+    ['active','completed'].includes(session.phase)&&
     (sessionIds.add(session.id),true)&&
     validIssuedIds(session.issuedChoiceIds,/^choice-[a-f0-9]{32}$/,1200)&&
     validIssuedIds(session.issuedInstanceIds,/^[A-Za-z0-9_-]{32}$/,100))&&

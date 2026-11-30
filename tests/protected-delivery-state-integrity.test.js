@@ -116,3 +116,22 @@ test('distinct historical session IDs with valid expiries remain compatible',asy
  assert.equal(result.status,'started');
  assert.equal(state.sessions.length,3);
 });
+
+test('unknown persisted session phases cannot bypass active-session accounting',async()=>{
+ const invalid=['pending','paused','abandoned','',null,undefined];
+ for(const phase of invalid){
+  const state={...clean(),sessions:[{
+   id:'prior-session',expiresAt:now+60000,phase
+  }]};
+  await assert.rejects(()=>start(state),
+   error=>error.code==='storage_unavailable');
+ }
+});
+
+test('a prior active session still prevents starting a second session',async()=>{
+ const state={...clean(),sessions:[{
+  id:'prior-session',expiresAt:now+60000,phase:'active'
+ }]};
+ await assert.rejects(()=>start(state),
+  error=>error.code==='active_session_exists');
+});
