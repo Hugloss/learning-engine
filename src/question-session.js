@@ -7,6 +7,13 @@
   root.OrdjaktenQuestionSession=api;
 })(typeof globalThis!=='undefined'?globalThis:this,function(Assessment){
   'use strict';
+  // Match the generic question-platform display text rules for injected presenters.
+  const INVISIBLE=/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u00ad\u061c\u180e\u200b-\u200c\u200e-\u200f\u2028-\u202e\u2060\u2066-\u2069\ufeff]/u;
+    // Only emoji sequences may use the zero-width joiner; invisible word joins are unsafe.
+    const EMOJI_JOINER=/\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier})?\u200D(?=\p{Extended_Pictographic})/gu;
+    const safeJoiners=value=>!value.replace(EMOJI_JOINER,'').includes('\u200D');
+    const validText=value=>typeof value==='string'&&
+      value.trim().length>0&&value.length<=4000&&!INVISIBLE.test(value)&&safeJoiners(value);
   if(!Assessment)throw new Error('Learning Assessment v1 must be loaded before sessions');
   function create(registry,{mode,refs,seed=0,sessionId='local-session'}={}){
     if(!registry||typeof registry.present!=='function'||typeof registry.assess!=='function')
@@ -66,7 +73,10 @@
       // presenter cannot append answer keys or forge the issued instance ID.
       const visible=row.visible,spec=visible?.responseSpec;
       if(!visible||typeof visible!=='object'||!spec||
-         typeof spec.kind!=='string'||!Array.isArray(visible.skillIds)||
+         typeof spec.kind!=='string'||!validText(visible.prompt)||
+         (visible.stimulus!==null&&visible.stimulus!==undefined&&
+          !validText(visible.stimulus))||
+         !Array.isArray(visible.skillIds)||
          visible.skillIds.length===0||visible.skillIds.length>64||
          [...visible.skillIds].some(skill=>typeof skill!=='string'||
            !refId.test(skill)))
