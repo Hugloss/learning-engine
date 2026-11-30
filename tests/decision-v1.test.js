@@ -264,3 +264,20 @@ test('untrusted snapshot IDs cannot reach a private recommendation policy',async
   focus,allowedBankIds:['physics'],policyRef:accepted.policyRef}),
   /Stale or mismatched private policy decision/);
 });
+
+
+test('external evidence cannot submit sparse rubric criteria or skill arrays',()=>{
+ const store=ledger();add(store,'sparse');
+ const baseline=store.entries()[0];
+ for(const row of [
+  {...baseline,skillIds:new Array(1)},
+  {...baseline,skillIds:[,'wave-speed']},
+  {...baseline,skillIds:Array(65).fill('wave-speed')},
+  {...baseline,rubricRef:{id:'rubric',revision:1},evaluation:{
+   ...baseline.evaluation,criteria:[,{id:'criterion',level:'incorrect'}]}}
+ ]){
+  assert.throws(()=>D.evidenceView({entries:[row],focus}),
+   /Invalid learning evidence/);
+ }
+ assert.equal(D.evidenceView({entries:[baseline],focus}).qualifiedIndependentAttempts,1);
+});
