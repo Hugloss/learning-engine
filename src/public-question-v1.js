@@ -94,7 +94,12 @@ function validateResponse(response){
  }
  return response;
 }
+function snapshotEnvelope(question,kind){
+ try{return JSON.parse(JSON.stringify(question))}
+ catch(_){throw new Error('Invalid '+kind+' question envelope')}
+}
 function validatePublicQuestion(question){
+ question=snapshotEnvelope(question,'public');
  check(only(question,['schemaVersion','sessionId','instanceId','ref',
   'prompt','stimulus','responseSpec','media'])&&
   question.schemaVersion===SCHEMA_VERSION&&
@@ -150,6 +155,7 @@ const PROTECTED_SCHEMA_VERSION='learning-protected-question.v1';
 // instance-bound route. Never emit a permanent public CDN URL for a private bank.
 const PRIVATE_MEDIA_URL=/^\/api\/learning\/media\/[A-Za-z0-9_-]{32,128}$/;
 function validateProtectedQuestion(question){
+ question=snapshotEnvelope(question,'protected');
  check(only(question,['schemaVersion','sessionId','instanceId','prompt',
   'stimulus','responseSpec','media'])&&
   question.schemaVersion===PROTECTED_SCHEMA_VERSION&&
