@@ -557,3 +557,29 @@ test('untrusted store and bank error codes are never exposed to callers',async()
  }),error=>error.code==='private_bank_unavailable'&&
   !error.message.includes('PRIVATE')&&!error.message.includes('password'));
 });
+
+test('protected planning uses actual array slots, not a forged map or iterator',async()=>{
+ const f=fixture();
+ const physical=[{bankId:'medicine',id:'sensitive-question',revision:1}];
+ let overriddenMapCalls=0,iterCalls=0;
+ physical.map=()=>{
+  overriddenMapCalls++;
+  return [{bankId:'physics',id:'invented-safe-question',revision:1}];
+ };
+ physical[Symbol.iterator]=function*(){
+  iterCalls++;yield {bankId:'physics',id:'forged-question',revision:1};
+ };
+ f.bank.plan=async()=>physical;
+ await assert.rejects(f.create(1),errorCode('private_bank_unavailable'));
+ assert.equal(overriddenMapCalls,0);
+ assert.equal(iterCalls,0);
+ // A legitimate private plan is still accepted if its array methods
+ // have been replaced by unrelated adapter code.
+ const allowed=[{bankId:'physics',id:'question-one',revision:1}];
+ allowed.map=()=>{throw Error('map must not run')};
+ allowed[Symbol.iterator]=function*(){throw Error('iterator must not run')};
+ f.bank.plan=async()=>allowed;
+ const started=await f.create(1);
+ assert.equal(started.status,'started');
+ assert.equal(started.progress.requested,1);
+});
