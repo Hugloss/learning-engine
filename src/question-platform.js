@@ -196,10 +196,21 @@
         info.revision>=1,'Invalid bank description');
       assert(!banks.has(info.bankId),'Bank already registered: '+info.bankId);
       const ids=bank.listQuestionIds();
-      assert(denseArray(ids)&&ids.every(validId)&&new Set(ids).size===ids.length,
-        'Invalid or duplicated question IDs in '+info.bankId);
-      for(const id of ids)validateQuestion(bank.getQuestion(id),info.bankId,id);
-      banks.set(info.bankId,{bank,info:{...info},ids:[...ids]});
+      assert(Array.isArray(ids),'Invalid or duplicated question IDs in '+info.bankId);
+      // The bank registry authorizes exactly the physical IDs reviewed at
+      // registration. An overridden iterator/every/map must not substitute
+      // unseen private questions into a later session or grading call.
+      const admitted=[],idSet=new Set();
+      for(let index=0;index<ids.length;index++){
+        const descriptor=Object.getOwnPropertyDescriptor(ids,index);
+        assert(descriptor&&Object.hasOwn(descriptor,'value')&&
+          validId(descriptor.value)&&!idSet.has(descriptor.value),
+          'Invalid or duplicated question IDs in '+info.bankId);
+        admitted.push(descriptor.value);
+        idSet.add(descriptor.value);
+      }
+      for(const id of admitted)validateQuestion(bank.getQuestion(id),info.bankId,id);
+      banks.set(info.bankId,{bank,info:{...info},ids:admitted,idSet});
       return {...info};
     }
     function bankInfo(){
@@ -218,6 +229,10 @@
         Number.isSafeInteger(ref.revision)&&ref.revision>=1,'Invalid content reference');
       const row=banks.get(ref.bankId);
       assert(row,'Unknown knowledge bank: '+ref.bankId);
+      // A question not registered in the bank's admitted inventory must
+      // never be fetched, presented or graded, even when getQuestion() would
+      // resolve a valid-looking revision on demand.
+      assert(row.idSet.has(ref.id),'Unknown question: '+ref.bankId+'/'+ref.id);
       const question=row.bank.getQuestion(ref.id);
       assert(question,'Unknown question: '+ref.bankId+'/'+ref.id);
       validateQuestion(question,ref.bankId,ref.id);
