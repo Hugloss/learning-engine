@@ -54,8 +54,10 @@ const ID_CONTROL=/[\u0000-\u001f\u007f-\u009f\u00ad\u061c\u180e\u200b-\u200f\u20
 function validateIdentity(value){
   assert(isObj(value)&&typeof value.tenantId==='string'&&
     typeof value.subjectId==='string'&&
-    value.tenantId.trim().length>0&&value.tenantId.length<=128&&
-    value.subjectId.trim().length>0&&value.subjectId.length<=128&&
+    value.tenantId.trim().length>0&&value.tenantId===value.tenantId.trim()&&
+    value.tenantId.length<=128&&
+    value.subjectId.trim().length>0&&value.subjectId===value.subjectId.trim()&&
+    value.subjectId.length<=128&&
     !ID_CONTROL.test(value.tenantId)&&
     !ID_CONTROL.test(value.subjectId),'unauthorized');
   // Do not persist or expose any other claim from an auth provider.
