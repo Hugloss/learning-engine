@@ -5,7 +5,11 @@ const TOKEN=/^[a-z][a-z0-9-]{1,95}$/;
 const plain=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const goodId=x=>typeof x==='string'&&TOKEN.test(x);
 const check=(ok,msg)=>{if(!ok)throw new Error(msg);};
-const validText=x=>typeof x==='string'&&x.trim().length>0&&x.length<=4000;
+// Reject invisible control and bidi formatting that can mislead a learner or
+// reviewer. Keep tabs/newlines and U+200D (legitimate joined emoji).
+const INVISIBLE=/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u200b\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/u;
+const validText=x=>typeof x==='string'&&x.trim().length>0&&
+ x.length<=4000&&!INVISIBLE.test(x);
 const only=(o,keys)=>plain(o)&&Object.keys(o).every(k=>keys.includes(k));
 function validateRef(ref){
  check(only(ref,['bankId','id','revision'])&&goodId(ref.bankId)&&
