@@ -583,3 +583,49 @@ test('protected planning uses actual array slots, not a forged map or iterator',
  assert.equal(started.status,'started');
  assert.equal(started.progress.requested,1);
 });
+
+test('protected delivery refuses iterator-forged options before issuing a question',async()=>{
+ const f=fixture();
+ const original=f.bank.present;
+ let iterCalls=0;
+ const physical=[{id:'INVALID private option',label:'Hidden'},
+  {id:'option-b',label:'Visible'}];
+ physical[Symbol.iterator]=function*(){
+  iterCalls++;
+  yield {id:'option-a',label:'Left'};
+  yield {id:'option-b',label:'Right'};
+ };
+ f.bank.present=async args=>({
+  ...await original(args),
+  responseSpec:{kind:'single-choice',options:physical}
+ });
+ const session=await f.create(1);
+ await assert.rejects(f.issue(session.sessionId),
+  errorCode('unsafe_public_projection'));
+ assert.equal(iterCalls,0,'bank iterator cannot substitute physical options');
+ f.bank.present=original;
+ const issued=await f.issue(session.sessionId);
+ assert.equal(issued.question.responseSpec.options.length,2);
+});
+test('protected presentation captures canonical option getters exactly once',async()=>{
+ const f=fixture();
+ let reads=0,gradeAnswer;
+ f.bank.present=async()=>({
+  prompt:'Pick a synthetic word',responseSpec:{kind:'single-choice',
+   options:[{get id(){
+    reads++;return reads===1?'option-a':'replaced-private-answer';
+   },label:'Left'},{id:'option-b',label:'Right'}]}
+ });
+ f.bank.grade=async({answer})=>{
+  gradeAnswer=answer;return {status:'correct'};
+ };
+ const session=await f.create(1);
+ const issued=await f.issue(session.sessionId);
+ assert.equal(reads,1);
+ const left=issued.question.responseSpec.options.find(x=>x.label==='Left');
+ assert.ok(left);
+ await f.gate.submitAnswer({context:{token:'alice'},sessionId:session.sessionId,
+  instanceId:issued.question.instanceId,response:left.id});
+ assert.equal(gradeAnswer,'option-a');
+ assert.equal(reads,1,'grading must use captured canonical ID, not re-read getter');
+});
