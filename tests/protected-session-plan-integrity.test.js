@@ -1,0 +1,73 @@
+'use strict';
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {ProtectedDelivery:Delivery}=require('../index');
+const now=1000000;
+function existingSession(){
+ return {
+  id:'previous-session',expiresAt:1100000,phase:'completed',mode:'train',
+  refs:[{bankId:'physics',id:'question-one',revision:1}],
+  issued:1,answered:1,
+  counts:{correct:1,incorrect:0,partial:0,'needs-review':0,ungraded:0},
+  current:null,issuedChoiceIds:[],issuedInstanceIds:[]
+ };
+}
+function createWith(history){
+ const state={lastClockAt:null,lastRevealAt:null,starts:[],reveals:[],
+  sessions:history};
+ const store={capabilities:{atomicAccountTransactions:true,
+  durableAcrossRestarts:true,sharedAcrossWorkers:true},
+  async transact(_key,callback){return callback(state);}};
+ const gate=Delivery.createProtectedDelivery({
+  authenticate:async()=>({tenantId:'synthetic',subjectId:'learner'}),
+  bank:{
+   async plan({bankId}){return [{bankId,id:'fresh-question',revision:1}]},
+   async present(){throw Error('Not required')},
+   async grade(){throw Error('Not required')}
+  },store,now:()=>now
+ });
+ return gate.createSession({context:{},bankId:'physics',requestedCount:1});
+}
+test('stored private plans reject corrupt bank scopes and repeated question IDs',async()=>{
+ const badBank=existingSession();
+ badBank.refs[0].bankId='other-bank';
+ // Valid in isolation; a single bank may have an arbitrary allowed bank ID.
+ // The scope mismatch requires two references from different banks.
+ badBank.refs.push({bankId:'physics',id:'question-two',revision:1});
+ badBank.issued=2;badBank.answered=2;badBank.counts.correct=2;
+ const duplicate=existingSession();
+ duplicate.refs.push({bankId:'physics',id:'question-one',revision:2});
+ duplicate.issued=2;duplicate.answered=2;duplicate.counts.correct=2;
+ const oversized=existingSession();
+ oversized.refs=Array.from({length:101},(_,i)=>({
+  bankId:'physics',id:'question-'+String(i+1),revision:1
+ }));
+ oversized.issued=101;oversized.answered=101;oversized.counts.correct=101;
+ for(const session of [badBank,duplicate,oversized]){
+  await assert.rejects(()=>createWith([session]),
+   error=>error.code==='storage_unavailable');
+ }
+});
+test('stored counters and completion phase must agree with the private plan',async()=>{
+ for(const mutate of [
+  row=>{row.issued=2},
+  row=>{row.answered=2},
+  row=>{row.counts.correct=0},
+  row=>{row.mode='preview'},
+  row=>{row.phase='active'},
+  row=>{delete row.counts}
+ ]){
+  const session=existingSession();mutate(session);
+  await assert.rejects(()=>createWith([session]),
+   error=>error.code==='storage_unavailable');
+ }
+});
+test('valid historical completed sessions still permit new protected sessions',async()=>{
+ const started=await createWith([existingSession()]);
+ assert.equal(started.status,'started');
+ assert.equal(started.progress.requested,1);
+ const compact={id:'compact-historical-session',phase:'completed',
+  expiresAt:1100000};
+ const accepted=await createWith([compact]);
+ assert.equal(accepted.status,'started');
+});
