@@ -279,7 +279,7 @@ function createProtectedDelivery({
         id:randomBytes(32).toString('base64url'),
         refs,mode,phase:'active',
         createdAt:at,expiresAt:at+settings.sessionTtlMs,
-        current:null,issued:0,answered:0,counts:{
+        current:null,issued:0,answered:0,issuedChoiceIds:[],counts:{
           correct:0,incorrect:0,partial:0,'needs-review':0,ungraded:0
         }
       };
@@ -322,6 +322,14 @@ function createProtectedDelivery({
           ...presentation,instanceId,ref,responseSpec:projected.publicSpec
         },{sessionId:session.id,media:protectedMedia});
       }catch(_){throw reject('unsafe_public_projection')}
+      // Opaque per-question choices must never become valid again later in
+      // the same authenticated session, even if the random source collides.
+      const oldChoices=new Set(session.issuedChoiceIds||[]);
+      const nextChoices=packet.responseSpec.options||[];
+      assert(nextChoices.every(choice=>!oldChoices.has(choice.id)),
+        'unsafe_public_projection');
+      for(const choice of nextChoices)oldChoices.add(choice.id);
+      session.issuedChoiceIds=[...oldChoices];
       session.current={ref,instanceId,packet,optionMap,issuedAt:at,answered:false,
         invalidSubmissions:0};
       session.issued+=1;
