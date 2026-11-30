@@ -98,7 +98,7 @@
     assert(result.evaluation.level===checkedLevel,
       'Missing or inconsistent assessment grade field');
     const criteria=result.evaluation.criteria;
-    assert(Array.isArray(criteria)&&criteria.every(row=>object(row)&&validId(row.id)&&
+    assert(Array.isArray(criteria)&&criteria.length<=32&&criteria.every(row=>object(row)&&validId(row.id)&&
       LEVELS.includes(row.level))&&
       new Set(criteria.map(row=>row.id)).size===criteria.length,
       'Invalid or duplicate assessment evidence criteria');
