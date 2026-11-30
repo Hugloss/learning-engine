@@ -64,14 +64,33 @@ function identityKey(identity){
 function initialState(){
   return {lastClockAt:null,lastRevealAt:null,starts:[],reveals:[],sessions:[]};
 }
+function validEventTimes(events,now){
+  return events.every((time,index)=>Number.isSafeInteger(time)&&
+    time>=0&&time<=now&&(index===0||events[index-1]<=time));
+}
 function cleanState(state,now){
   assert(isObj(state)&&Array.isArray(state.starts)&&Array.isArray(state.reveals)&&
     Array.isArray(state.sessions),'storage_unavailable');
+  assert((state.lastClockAt===null||Number.isSafeInteger(state.lastClockAt)&&
+    state.lastClockAt>=0)&&
+    (state.lastRevealAt===null||Number.isSafeInteger(state.lastRevealAt)&&
+    state.lastRevealAt>=0),'storage_unavailable');
   if(state.lastClockAt!==null&&now<state.lastClockAt)
     throw reject('clock_regressed');
+  // Quota events are trusted accounting records, not optional hints. Do not
+  // silently delete invalid/future/unsorted history and open another session.
+  assert(validEventTimes(state.starts,now)&&validEventTimes(state.reveals,now)&&
+    (state.starts.length===0&&state.reveals.length===0||
+      state.lastClockAt!==null)&&
+    (state.lastRevealAt===null||
+      state.lastClockAt!==null&&state.lastRevealAt<=state.lastClockAt&&
+       state.lastRevealAt<=now)&&
+    (state.reveals.length===0||
+      state.lastRevealAt===state.reveals.at(-1)),
+    'storage_unavailable');
   state.lastClockAt=now;
-  state.starts=state.starts.filter(t=>Number.isSafeInteger(t)&&t>now-DAY);
-  state.reveals=state.reveals.filter(t=>Number.isSafeInteger(t)&&t>now-DAY);
+  state.starts=state.starts.filter(t=>t>now-DAY);
+  state.reveals=state.reveals.filter(t=>t>now-DAY);
   state.sessions=state.sessions.filter(s=>s.expiresAt>now);
 }
 function safeProgress(session){
