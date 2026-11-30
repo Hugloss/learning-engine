@@ -57,3 +57,25 @@ test('numeric bank registration rejects fabricated answer-choice metadata',()=>{
  assert.equal(register({...base,responseSpec:{kind:'numeric',options:undefined}})
   .assess(ref,41).status,'incorrect');
 });
+
+
+test('sparse ordering arrays never count as complete graded responses',()=>{
+ const ref={bankId:'math',id:'sparse-order',revision:1};
+ const base={ref,prompt:'Synthetic order?',skillIds:['ordering'],
+  responseSpec:{kind:'ordering',options:[
+   {id:'step-one',label:'First'},{id:'step-two',label:'Second'}]},
+  assessmentSpec:{kind:'ordering',correctOrder:['step-one','step-two']}};
+ const register=question=>{
+  const engine=QuestionPlatform.createRegistry();
+  engine.register({describe:()=>({bankId:'math',revision:1}),
+   listQuestionIds:()=>[ref.id],getQuestion:()=>question});
+  return engine;
+ };
+ const engine=register(base);
+ assert.equal(engine.assess(ref,[,'step-two']).status,'invalid');
+ assert.equal(engine.assess(ref,['step-one',]).status,'invalid');
+ assert.equal(engine.assess(ref,['step-one','step-two']).status,'correct');
+ const corrupted={...base,assessmentSpec:{kind:'ordering',
+  correctOrder:[,'step-two']}};
+ assert.throws(()=>register(corrupted),/Invalid ordering answer/);
+});
