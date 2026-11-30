@@ -488,3 +488,19 @@ test('authenticated identity controls fail before account storage or private ban
   assert.equal(accessed,0,'untrusted identity reached the account store');
  }
 });
+
+
+test('sparse private plans are rejected without consuming a protected session quota',async()=>{
+ const f=fixture();
+ f.bank.plan=async()=>[
+  {bankId:'physics',id:'question-one',revision:1},,
+ ];
+ await assert.rejects(f.create(2),errorCode('private_bank_unavailable'));
+ f.bank.plan=async()=>[
+  {bankId:'physics',id:'question-one',revision:1},
+  {bankId:'physics',id:'question-two',revision:1}
+ ];
+ const started=await f.create(2);
+ assert.equal(started.status,'started');
+ assert.equal(started.progress.requested,2);
+});
