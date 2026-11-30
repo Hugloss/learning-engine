@@ -110,16 +110,20 @@ function validStoredPlan(session){
   const refs=session.refs;
   if(!denseArray(refs)||refs.length<1||
      refs.length>defaults.maxQuestionsPerSession)return false;
-  const bankId=refs[0]?.bankId,seen=new Set();
-  if(!validToken(bankId))return false;
-  // Do not allow stored Array.every to certify a corrupted private plan.
-  // The actual refs must all share the captured bank and have unique IDs.
+  const seen=new Set(),capturedRefs=[];
+  let bankId=null;
+  // A stored ref may have changing getters. Validate each physical field
+  // once and own the exact plan used after authorizing a session.
   for(let index=0;index<refs.length;index++){
-    const ref=refs[index];
-    if(!isObj(ref)||ref.bankId!==bankId||!validToken(ref.id)||
-       !Number.isSafeInteger(ref.revision)||ref.revision<1||
-       seen.has(ref.id))return false;
-    seen.add(ref.id);
+    const source=refs[index];
+    if(!isObj(source))return false;
+    const ref={bankId:source.bankId,id:source.id,
+      revision:source.revision};
+    if(index===0)bankId=ref.bankId;
+    if(!validToken(bankId)||ref.bankId!==bankId||
+       !validToken(ref.id)||!Number.isSafeInteger(ref.revision)||
+       ref.revision<1||seen.has(ref.id))return false;
+    seen.add(ref.id);capturedRefs.push(ref);
   }
   if(!['train','test'].includes(session.mode)||
      !Number.isSafeInteger(session.issued)||session.issued<0||
@@ -138,7 +142,7 @@ function validStoredPlan(session){
   }else{
     if(!isObj(current)||typeof current.answered!=='boolean'||
        session.issued<1||!isObj(current.ref))return false;
-    const latest=refs[session.issued-1];
+    const latest=capturedRefs[session.issued-1];
     if(current.ref.bankId!==latest.bankId||
        current.ref.id!==latest.id||
        current.ref.revision!==latest.revision)return false;
@@ -149,10 +153,14 @@ function validStoredPlan(session){
   }
   const kinds=['correct','incorrect','partial','needs-review','ungraded'];
   const counts=session.counts;
-  return isObj(counts)&&Object.keys(counts).length===kinds.length&&
+  const validCounts=isObj(counts)&&
+    Object.keys(counts).length===kinds.length&&
     kinds.every(key=>Number.isSafeInteger(counts[key])&&counts[key]>=0&&
       counts[key]<=session.answered)&&
     kinds.reduce((sum,key)=>sum+counts[key],0)===session.answered;
+  // Do not replace the plan until the entire stored-session contract passes.
+  if(validCounts)session.refs=capturedRefs;
+  return validCounts;
 }
 function cleanState(state,now){
   assert(isObj(state)&&denseArray(state.starts)&&denseArray(state.reveals)&&
