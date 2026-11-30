@@ -160,3 +160,35 @@ test('unrecognized grading statuses fail closed and keep the question retryable'
   assert.equal(round.snapshot().answered,1);
  }
 });
+
+
+test('detailed assessment must match current question and be valid before grading',()=>{
+ const {engine,ref}=registry();
+ const good=engine.assessDetailed(ref,42);
+ const forged=structuredClone(good);
+ forged.questionRef={...ref,id:'different-question'};
+ const wrongRef={...ref,id:'different-question'};
+ const wrongSource=AssessmentFixtureResult(wrongRef);
+ function AssessmentFixtureResult(refToUse){
+  return {
+   ...good,questionRef:refToUse,
+   assessmentRef:{...good.assessmentRef,id:refToUse.id}
+  };
+ }
+ for(const detailed of [
+  {status:'correct'},forged,wrongSource
+ ]){
+  let current=detailed;
+  const adapter={present:(...args)=>engine.present(...args),
+   assess:(...args)=>engine.assess(...args),
+   assessDetailed:()=>current};
+  const round=QuestionSession.create(adapter,{mode:'train',
+   refs:[ref],sessionId:'detailed-integrity'});
+  assert.throws(()=>round.answer(42),
+   /Invalid assessment|assessment|Assessment question reference mismatch/);
+  assert.equal(round.snapshot().answered,0);
+  current=good;
+  assert.equal(round.answer(42).accepted,true);
+  assert.equal(round.snapshot().answered,1);
+ }
+});
