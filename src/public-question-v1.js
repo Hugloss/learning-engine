@@ -119,9 +119,8 @@ function snapshotEnvelope(question,kind){
     const rows=[];
     for(let index=0;index<value.length;index++){
      const field=Object.getOwnPropertyDescriptor(value,index);
-     if(!field)return invalid();
-     const raw=Object.hasOwn(field,'value')?field.value:value[index];
-     rows.push(capture(raw,depth+1));
+     if(!field||!Object.hasOwn(field,'value'))return invalid();
+     rows.push(capture(field.value,depth+1));
     }
     return rows;
    }
@@ -183,8 +182,10 @@ function toPublicQuestion(presentation,{sessionId,media=[]}={}){
  // Both limits are part of the public v1 envelope contract.
  const denseList=items=>{
   if(!Array.isArray(items))return false;
-  for(let index=0;index<items.length;index++)
-   if(!Object.hasOwn(items,index))return false;
+  for(let index=0;index<items.length;index++){
+   const slot=Object.getOwnPropertyDescriptor(items,index);
+   if(!slot||!Object.hasOwn(slot,'value'))return false;
+  }
   return true;
  };
  check(Array.isArray(media)&&media.length<=6&&denseList(media),
