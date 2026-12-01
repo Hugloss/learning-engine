@@ -38,15 +38,6 @@
     }
     return rows;
   }
-  // Private grading authority must be an owned physical value, never a
-  // getter that can return a different key during validation and grading.
-  function ownAssessmentValue(source,name){
-    const field=source&&typeof source==='object'?
-      Object.getOwnPropertyDescriptor(source,name):null;
-    assert(field&&Object.hasOwn(field,'value'),
-      'Invalid authored grading authority');
-    return field.value;
-  }
   function physicalChoiceIds(value){
     // Client selections and authored keys are bounded ordered arrays. Never
     // use an injected iterator/every/some to decide whether an attempt
