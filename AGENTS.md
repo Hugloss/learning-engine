@@ -188,3 +188,13 @@ the following fail-closed protocol rules:
   Focused source-exact isolated checks do **not** substitute for running
   the native Node HTTP suite or for live reverse-proxy/TLS qualification.
 
+
+## Additional protected/evidence integrity lessons — December 1, 2026
+
+See [the ten-PR engine hardening checkpoint](docs/LEARNING-ENGINE-SECURITY-CYCLES-137-146-2026-12-01.md) for merge commits, reproduced defects, focused test counts and caveats.
+
+- A mere `Object.hasOwn(array,index)` check is insufficient: accessor-backed numeric slots are **not authoritative data**. Require own **value descriptors** for private plans, choice definitions, submitted ordering/multi-select answers, media inventories and external learning evidence arrays. Bound lengths first, avoid custom array methods and preserve only plain captured values.
+- Treat a persisted session record as untrusted top-level data, never a live getter-backed authorization object. Capture its own fields before deciding session phase, quota and whether another account session may start. Retain the explicitly supported compact, completed historical metadata case.
+- Pin private grading ports at authorization/registration and standalone session setup. A later `validate`, `grade`, `assessDetailed`, `assess` or `present` method replacement must not retarget assessment provenance, promote a wrong answer or erase detailed evidence. Preserve the original method receiver where legacy adapters rely on it.
+- For authenticated tenant/subject IDs, reject malformed UTF-16 surrogates and enforce length before string trimming. Valid Swedish text and paired emoji must remain compatible where the corresponding contract permits them.
+- Only the real native `npm test`, multi-repository integration and browser/editorial/HTTPS acceptance steps can qualify release readiness. Isolated source-exact JavaScript tests must always be reported as limited evidence.
