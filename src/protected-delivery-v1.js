@@ -323,7 +323,9 @@ function validateAnswer(answer,spec,maxBytes){
     // A caller can override Array.iterator, .every or .map; the submitted
     // own indexed values must be exactly the values later mapped to the bank.
     for(let index=0;index<expected;index++){
-      const id=answer[index];
+      const slot=Object.getOwnPropertyDescriptor(answer,index);
+      assert(slot&&Object.hasOwn(slot,'value'),'invalid_answer');
+      const id=slot.value;
       assert(typeof id==='string'&&allowed.includes(id)&&!seen.has(id),
         'invalid_answer');
       seen.add(id);captured.push(id);
