@@ -20,7 +20,10 @@
   // Preserve the actual evaluator evidence, not an arbitrary JSON view.
   // Custom toJSON hooks could replace an approved correct grade with a
   // different, valid grade after the first validation step.
-  function snapshotAssessment(source){
+  // Preserve trusted question/evidence snapshots independently of inherited
+  // Object.prototype.toJSON and Array.prototype.toJSON methods. JSON roundtrip
+  // cloning would invoke those global serializers after validation.
+  function snapshotOwned(source){
     const bad=()=>{throw new Error('Invalid assessment evidence snapshot')};
     const seen=new WeakSet();
     let remaining=512;
@@ -135,7 +138,7 @@
       // question. Never reread private bank getters after first presentation.
       if(row.publicPacket!==null)
         return {index,total:rounds.length,answered:row.grade!==null,
-          question:JSON.parse(JSON.stringify(row.publicPacket))};
+          question:snapshotOwned(row.publicPacket)};
       // Only presentation-contract fields reach callers. An injected bank
       // presenter cannot append answer keys or forge the issued instance ID.
       const visible=row.visible,spec=visible?.responseSpec;
@@ -213,9 +216,9 @@
       // Commit the presentation only after all of its visible fields pass
       // validation. Return a detached copy so callers cannot mutate the
       // saved packet by editing the question they received.
-      row.publicPacket=JSON.parse(JSON.stringify(question));
+      row.publicPacket=snapshotOwned(question);
       return {index,total:rounds.length,answered:row.grade!==null,
-        question:JSON.parse(JSON.stringify(row.publicPacket))};
+        question:snapshotOwned(row.publicPacket)};
     }
     function answer(response,{assistance='unknown'}={}){
       if(finished||index>=rounds.length)throw new Error('Round has finished');
@@ -234,7 +237,7 @@
       // the exact serialized value before changing the round state.
       let captured=null;
       if(detailed!==null&&detailed!==undefined){
-        captured=snapshotAssessment(detailed);
+        captured=snapshotOwned(detailed);
         Assessment.validateResult(captured);
         if(captured.questionRef.bankId!==row.ref.bankId||
            captured.questionRef.id!==row.ref.id||
@@ -277,11 +280,11 @@
       const outcomes=rounds.map(row=>({ref:{...row.ref},status:row.grade.status}));
       const count=status=>outcomes.filter(row=>row.status===status).length;
       const assessments=rounds.map(row=>row.assessment?
-        JSON.parse(JSON.stringify(row.assessment)):null);
+        snapshotOwned(row.assessment):null);
       const complete=assessments.filter(Boolean);
       const evidence=rounds.filter(row=>row.assessment).map((row,index)=>({
         attemptId:row.instanceId,instanceId:row.instanceId,
-        mode,assistance:row.assistance,assessment:JSON.parse(JSON.stringify(row.assessment))
+        mode,assistance:row.assistance,assessment:snapshotOwned(row.assessment)
       }));
       const final={mode,answered:outcomes.length,correct:count('correct'),
         incorrect:count('incorrect'),partial:count('partial'),
