@@ -111,7 +111,8 @@
     // Unicode controls and padding before any private presentation is loaded.
     const unsafeSession=/[\u0000-\u001f\u007f-\u009f\u00ad\u061c\u180e\u200b-\u200f\u2028-\u202e\u2060\u2066-\u2069\ufeff]/u;
     if(typeof sessionId!=='string'||!sessionId||sessionId.length>128||
-       sessionId!==sessionId.trim()||unsafeSession.test(sessionId))
+       sessionId!==sessionId.trim()||unsafeSession.test(sessionId)||
+       UNPAIRED_SURROGATE.test(sessionId))
       throw new Error('Invalid session ID');
     const rounds=safeRefs.map((ref,index)=>{
       const instanceId=sessionId+':'+index;

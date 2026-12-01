@@ -34,3 +34,13 @@ test('malformed surrogate prompts cannot be presented or graded',()=>{
  }
  assert.equal(standalone('Räkna 🦊').current().question.prompt,'Räkna 🦊');
 });
+
+test('malformed surrogate session IDs fail before presenting a question',()=>{
+ for(const bad of ['bad-\uD800','bad-\uDC00']){
+  assert.throws(()=>QuestionSession.create({
+   present:()=>{throw Error('must not present invalid session');},
+   assess:()=>({status:'correct'})
+  },{mode:'train',refs:[ref],sessionId:bad}),/Invalid session ID/);
+ }
+ assert.equal(standalone('Räkna 🦊').snapshot().total,1);
+});
