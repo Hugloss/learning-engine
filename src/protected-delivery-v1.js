@@ -185,12 +185,22 @@ function validStoredPlan(session){
   return true;
 }
 function cleanState(state,now){
-  assert(isObj(state)&&denseArray(state.starts)&&denseArray(state.reveals)&&
-    denseArray(state.sessions)&&
+  // The account record itself is untrusted. Resolve the five authorization
+  // fields from own data descriptors exactly once before quota validation or
+  // mutation; dynamic top-level getters must never switch account histories.
+  assert(isObj(state),'storage_unavailable');
+  const snapshot={};
+  for(const name of ['starts','reveals','sessions','lastClockAt','lastRevealAt']){
+    const slot=Object.getOwnPropertyDescriptor(state,name);
+    assert(slot&&Object.hasOwn(slot,'value'),'storage_unavailable');
+    snapshot[name]=slot.value;
+  }
+  assert(isObj(state)&&denseArray(snapshot.starts)&&denseArray(snapshot.reveals)&&
+    denseArray(snapshot.sessions)&&
     // These ceilings are the maximum permitted configuration across seven
     // days, not an attempt to loosen the per-account rate limits.
-    state.starts.length<=24&&state.reveals.length<=3000&&
-    state.sessions.length<=168,'storage_unavailable');
+    snapshot.starts.length<=24&&snapshot.reveals.length<=3000&&
+    snapshot.sessions.length<=168,'storage_unavailable');
   // Own the bounded physical record arrays before running validation,
   // pruning or future session-admission checks. Stored array methods and
   // iterators are not authorization or quota authorities.
@@ -203,11 +213,11 @@ function cleanState(state,now){
     }
     return rows;
   }
-  const starts=capture(state.starts),reveals=capture(state.reveals);
+  const starts=capture(snapshot.starts),reveals=capture(snapshot.reveals);
   // A stored session must be detached from adapter getters before the active
   // session gate. Otherwise phase can be "active" during validation and
   // "completed" when checking whether another session may start.
-  const sessions=capture(state.sessions).map(source=>{
+  const sessions=capture(snapshot.sessions).map(source=>{
     assert(isObj(source),'storage_unavailable');
     const keys=Object.keys(source);
     assert(keys.length<=32,'storage_unavailable');
@@ -221,11 +231,11 @@ function cleanState(state,now){
     }
     return row;
   });
-  assert((state.lastClockAt===null||Number.isSafeInteger(state.lastClockAt)&&
-    state.lastClockAt>=0)&&
-    (state.lastRevealAt===null||Number.isSafeInteger(state.lastRevealAt)&&
-    state.lastRevealAt>=0),'storage_unavailable');
-  if(state.lastClockAt!==null&&now<state.lastClockAt)
+  assert((snapshot.lastClockAt===null||Number.isSafeInteger(snapshot.lastClockAt)&&
+    snapshot.lastClockAt>=0)&&
+    (snapshot.lastRevealAt===null||Number.isSafeInteger(snapshot.lastRevealAt)&&
+    snapshot.lastRevealAt>=0),'storage_unavailable');
+  if(snapshot.lastClockAt!==null&&now<snapshot.lastClockAt)
     throw reject('clock_regressed');
   // Quota events are trusted accounting records, not optional hints. Do not
   // silently delete invalid/future/unsorted history and open another session.
@@ -242,12 +252,12 @@ function cleanState(state,now){
     validIssuedIds(session.issuedInstanceIds,/^[A-Za-z0-9_-]{32}$/,100))&&
     validEventTimes(starts,now)&&validEventTimes(reveals,now)&&
     (starts.length===0&&reveals.length===0||
-      state.lastClockAt!==null)&&
-    (state.lastRevealAt===null||
-      state.lastClockAt!==null&&state.lastRevealAt<=state.lastClockAt&&
-       state.lastRevealAt<=now)&&
+      snapshot.lastClockAt!==null)&&
+    (snapshot.lastRevealAt===null||
+      snapshot.lastClockAt!==null&&snapshot.lastRevealAt<=snapshot.lastClockAt&&
+       snapshot.lastRevealAt<=now)&&
     (reveals.length===0||
-      state.lastRevealAt===reveals.at(-1)),
+      snapshot.lastRevealAt===reveals.at(-1)),
     'storage_unavailable');
   // Validation of physical IDs is not enough if later collision checks can
   // still invoke a stored iterator or .includes from the original adapter.
