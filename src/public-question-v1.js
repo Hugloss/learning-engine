@@ -113,8 +113,9 @@ function snapshotEnvelope(question,kind){
     const rows=[];
     for(let index=0;index<value.length;index++){
      const field=Object.getOwnPropertyDescriptor(value,index);
-     if(!field||!Object.hasOwn(field,'value'))return invalid();
-     rows.push(capture(field.value,depth+1));
+     if(!field)return invalid();
+     const raw=Object.hasOwn(field,'value')?field.value:value[index];
+     rows.push(capture(raw,depth+1));
     }
     return rows;
    }
@@ -126,9 +127,11 @@ function snapshotEnvelope(question,kind){
    for(const key of keys){
     if(['__proto__','constructor','prototype'].includes(key))return invalid();
     const field=Object.getOwnPropertyDescriptor(value,key);
-    if(!field||!Object.hasOwn(field,'value'))return invalid();
-    // Preserve JSON's omission of absent optional metadata.
-    if(field.value!==undefined)snapshot[key]=capture(field.value,depth+1);
+    if(!field)return invalid();
+    // Display getters remain compatible when captured exactly once. Unlike
+    // toJSON, their actual field identity still undergoes validation.
+    const raw=Object.hasOwn(field,'value')?field.value:value[key];
+    if(raw!==undefined)snapshot[key]=capture(raw,depth+1);
    }
    return snapshot;
   }finally{seen.delete(value);}
