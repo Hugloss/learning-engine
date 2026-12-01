@@ -294,3 +294,22 @@ test('media projection ignores caller-controlled array map implementation',()=>{
  assert.equal(projected.media.length,1);
  assert.equal(projected.responseSpec.options.length,2);
 });
+
+test('public question identity and response kind are pinned from one adapter read',()=>{
+ const presentation={instanceId:'instance-one',prompt:'What is six?'};
+ let refs=0,specs=0;
+ Object.defineProperty(presentation,'ref',{get(){
+  refs++;return refs===1?
+   {bankId:'physics',id:'question-real',revision:1}:
+   {bankId:'clinical',id:'question-forged',revision:1};
+ }});
+ Object.defineProperty(presentation,'responseSpec',{get(){
+  specs++;return specs===1?{kind:'numeric'}:
+   {kind:'single-choice',options:[{id:'one',label:'One'},{id:'two',label:'Two'}]};
+ }});
+ const projected=Public.toPublicQuestion(presentation,{sessionId:'session-one'});
+ assert.deepEqual(projected.ref,
+  {bankId:'physics',id:'question-real',revision:1});
+ assert.deepEqual(projected.responseSpec,{kind:'numeric'});
+ assert.deepEqual([refs,specs],[1,1]);
+});
