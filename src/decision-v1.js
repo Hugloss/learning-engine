@@ -210,6 +210,17 @@ function evidenceView({entries,focus}){
  };
 }
 function validateDecision(row,expected){
+ // This public validator can be used directly, outside the coordinator.
+ // Only the actual owned bank IDs authorize cross-bank recommendations.
+ const admitted=expected?.allowedBankIds,authorized=new Set();
+ assert(Array.isArray(admitted)&&admitted.length>0&&admitted.length<=20,
+  'Invalid decision authority scope');
+ for(let index=0;index<admitted.length;index++){
+  const slot=Object.getOwnPropertyDescriptor(admitted,index);
+  assert(slot&&Object.hasOwn(slot,'value')&&isToken(slot.value)&&
+   !authorized.has(slot.value),'Invalid decision authority scope');
+  authorized.add(slot.value);
+ }
  // The private policy may return objects with changing getters. Capture the
  // exact JSON-safe decision before checking scope, action or identity.
  try{row=copy(row)}catch(_){
@@ -234,7 +245,7 @@ function validateDecision(row,expected){
   assert(row.target===undefined,'Non-selecting decision cannot contain a target');
  }else{
   validateRef(row.target);
-  assert(expected.allowedBankIds.includes(row.target.bankId),
+  assert(authorized.has(row.target.bankId),
    'Decision selected a question outside admitted banks');
  }
  return row;
