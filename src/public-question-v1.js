@@ -95,8 +95,49 @@ function validateResponse(response){
  return response;
 }
 function snapshotEnvelope(question,kind){
- try{return JSON.parse(JSON.stringify(question))}
- catch(_){throw new Error('Invalid '+kind+' question envelope')}
+ // Validate the actual supplied envelope. JSON serialization can call
+ // toJSON hooks that hide private fields or substitute another question.
+ const invalid=()=>{throw new Error('Invalid '+kind+' question envelope')};
+ const seen=new WeakSet();
+ let remaining=256;
+ function capture(value,depth){
+  if(value===null||typeof value==='string'||typeof value==='boolean')
+   return value;
+  if(typeof value==='number'&&Number.isFinite(value))return value;
+  if(depth>8||remaining--<=0||(!plain(value)&&!Array.isArray(value))||
+     seen.has(value)||Object.hasOwn(value,'toJSON'))return invalid();
+  seen.add(value);
+  try{
+   if(Array.isArray(value)){
+    if(value.length>12)return invalid();
+    const rows=[];
+    for(let index=0;index<value.length;index++){
+     const field=Object.getOwnPropertyDescriptor(value,index);
+     if(!field)return invalid();
+     const raw=Object.hasOwn(field,'value')?field.value:value[index];
+     rows.push(capture(raw,depth+1));
+    }
+    return rows;
+   }
+   const prototype=Object.getPrototypeOf(value);
+   if(prototype!==Object.prototype&&prototype!==null)return invalid();
+   const keys=Object.keys(value);
+   if(keys.length>32)return invalid();
+   const snapshot={};
+   for(const key of keys){
+    if(['__proto__','constructor','prototype'].includes(key))return invalid();
+    const field=Object.getOwnPropertyDescriptor(value,key);
+    if(!field)return invalid();
+    // Display getters remain compatible when captured exactly once. Unlike
+    // toJSON, their actual field identity still undergoes validation.
+    const raw=Object.hasOwn(field,'value')?field.value:value[key];
+    if(raw!==undefined)snapshot[key]=capture(raw,depth+1);
+   }
+   return snapshot;
+  }finally{seen.delete(value);}
+ }
+ try{return capture(question,0)}
+ catch(_){return invalid()}
 }
 function validatePublicQuestion(question){
  question=snapshotEnvelope(question,'public');
