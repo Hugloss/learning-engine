@@ -15,6 +15,52 @@
     const validText=value=>typeof value==='string'&&
       value.trim().length>0&&value.length<=4000&&!INVISIBLE.test(value)&&safeJoiners(value);
   if(!Assessment)throw new Error('Learning Assessment v1 must be loaded before sessions');
+  // Preserve the actual evaluator evidence, not an arbitrary JSON view.
+  // Custom toJSON hooks could replace an approved correct grade with a
+  // different, valid grade after the first validation step.
+  function snapshotAssessment(source){
+    const bad=()=>{throw new Error('Invalid assessment evidence snapshot')};
+    const seen=new WeakSet();
+    let remaining=512;
+    function capture(value,depth){
+      if(value===null||typeof value==='boolean'||typeof value==='string')
+        return value;
+      if(typeof value==='number'&&Number.isFinite(value))return value;
+      if(!value||typeof value!=='object'||depth>10||
+         remaining--<=0||seen.has(value)||Object.hasOwn(value,'toJSON'))
+        return bad();
+      seen.add(value);
+      try{
+        if(Array.isArray(value)){
+          if(value.length>64)return bad();
+          const rows=[];
+          for(let index=0;index<value.length;index++){
+            const item=Object.getOwnPropertyDescriptor(value,index);
+            if(!item)return bad();
+            rows.push(capture(Object.hasOwn(item,'value')?
+              item.value:value[index],depth+1));
+          }
+          return rows;
+        }
+        const proto=Object.getPrototypeOf(value);
+        if(proto!==Object.prototype&&proto!==null)return bad();
+        const keys=Object.keys(value);
+        if(keys.length>32)return bad();
+        const result={};
+        for(const key of keys){
+          if(['__proto__','constructor','prototype'].includes(key))
+            return bad();
+          const field=Object.getOwnPropertyDescriptor(value,key);
+          if(!field)return bad();
+          const raw=Object.hasOwn(field,'value')?field.value:value[key];
+          if(raw!==undefined)result[key]=capture(raw,depth+1);
+        }
+        return result;
+      }finally{seen.delete(value);}
+    }
+    try{return capture(source,0)}
+    catch(_){return bad()}
+  }
   function create(registry,{mode,refs,seed=0,sessionId='local-session'}={}){
     if(!registry||typeof registry.present!=='function'||typeof registry.assess!=='function')
       throw new Error('Question registry is required');
@@ -173,8 +219,7 @@
       // the exact serialized value before changing the round state.
       let captured=null;
       if(detailed!==null&&detailed!==undefined){
-        Assessment.validateResult(detailed);
-        captured=JSON.parse(JSON.stringify(detailed));
+        captured=snapshotAssessment(detailed);
         Assessment.validateResult(captured);
         if(captured.questionRef.bankId!==row.ref.bankId||
            captured.questionRef.id!==row.ref.id||
