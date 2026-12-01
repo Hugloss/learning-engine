@@ -10,13 +10,18 @@ const check=(ok,msg)=>{if(!ok)throw new Error(msg);};
 const INVISIBLE=/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u00ad\u061c\u180e\u200b-\u200c\u200e-\u200f\u2028-\u202e\u2060\u2066-\u2069\ufeff]/u;
 // Keep emoji family/profession joiners but not invisible joining inside words.
 const EMOJI_JOINER=/\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier})?\u200D(?=\p{Extended_Pictographic})/gu;
+// A malformed UTF-16 code unit is not a displayed character. Reject it
+// before JSON or URL transport can silently replace it with U+FFFD.
+const UNPAIRED_SURROGATE=/[\uD800-\uDFFF]/u;
 const safeJoiners=value=>!value.replace(EMOJI_JOINER,'').includes('\u200D');
 const validText=x=>typeof x==='string'&&x.trim().length>0&&
- x.length<=4000&&!INVISIBLE.test(x)&&safeJoiners(x);
+ x.length<=4000&&!INVISIBLE.test(x)&&
+ !UNPAIRED_SURROGATE.test(x)&&safeJoiners(x);
 // Envelope keys are opaque identifiers, never decorated display text.
 const validEnvelopeId=(value,max)=>typeof value==='string'&&
  value.trim().length>0&&value===value.trim()&&value.length<=max&&
- !INVISIBLE.test(value)&&!value.includes('\u200D');
+ !INVISIBLE.test(value)&&!UNPAIRED_SURROGATE.test(value)&&
+ !value.includes('\u200D');
 const only=(o,keys)=>plain(o)&&Object.keys(o).every(k=>keys.includes(k));
 const SECRET_URL_KEYS=new Set([
  'access_token','api_key','apikey','authorization','auth','password',
@@ -34,7 +39,8 @@ function validateRef(ref){
 function validateImage(row){
  check(only(row,['id','type','url','alt'])&&goodId(row.id)&&
    row.type==='image'&&validText(row.alt)&&row.alt.length<=500&&
-   typeof row.url==='string'&&row.url.length>0&&row.url.length<=1024,
+   typeof row.url==='string'&&row.url.length>0&&row.url.length<=1024&&
+   !UNPAIRED_SURROGATE.test(row.url),
    'Invalid static image asset');
  if(row.url.startsWith('https://')){
   // URL() silently normalizes tabs/newlines and empty userinfo markers.
