@@ -313,3 +313,20 @@ test('public question identity and response kind are pinned from one adapter rea
  assert.deepEqual(projected.responseSpec,{kind:'numeric'});
  assert.deepEqual([refs,specs],[1,1]);
 });
+
+test('changing response-kind getters cannot erase authorized answer choices',()=>{
+ const q=source(),options=q.responseSpec.options;
+ let kindReads=0,optionsReads=0;
+ Object.defineProperty(q.responseSpec,'kind',{get(){
+  kindReads++;return kindReads===1?'single-choice':'numeric';
+ }});
+ Object.defineProperty(q.responseSpec,'options',{get(){
+  optionsReads++;return optionsReads===1?options:[];
+ }});
+ const projected=Public.toPublicQuestion(q,{sessionId:'session-one'});
+ assert.equal(projected.responseSpec.kind,'single-choice');
+ assert.deepEqual(projected.responseSpec.options,[
+  {id:'option-a',label:'Struktur A'},{id:'option-b',label:'Struktur B'}
+ ]);
+ assert.deepEqual([kindReads,optionsReads],[1,1]);
+});
