@@ -21,20 +21,6 @@
   const validText=value=>typeof value==='string'&&
     value.trim().length>0&&value.length<=4000&&!INVISIBLE.test(value)&&safeJoiners(value);
   const assert=(condition,message)=>{if(!condition)throw new Error(message);};
-  // Array.every/some skip holes: sparse ordering responses must never be
-  // accepted as complete answers or as authored answer keys.
-  function denseArray(value){
-    if(!Array.isArray(value))return false;
-    for(let i=0;i<value.length;i++)if(!Object.hasOwn(value,i))return false;
-    return true;
-  }
-  // Sparse authored IDs and skill lists are incomplete even when `.every`
-  // and `.map` skip their missing array indices.
-  function denseArray(value){
-    if(!Array.isArray(value))return false;
-    for(let i=0;i<value.length;i++)if(!Object.hasOwn(value,i))return false;
-    return true;
-  }
   function physicalOptions(options,message){
     assert(Array.isArray(options)&&options.length>=2&&options.length<=12,
       message);
