@@ -143,10 +143,15 @@ function createHttpHandler(delivery,{allowedOrigin=null,maxBodyBytes=4096}={}){
         code==='invalid_content_type'?415:code==='invalid_json'?400:
         CODE_STATUS[code]||503;
       // No error stack, private grading reason, author name or raw answer.
-      response(res,status,{error:code,...(
-        Number.isFinite(err?.retryAfterMs)&&err.retryAfterMs>0?
-          {retryAfterMs:Math.ceil(err.retryAfterMs)}:{})},
-        err?.retryAfterMs||0);
+      // A private adapter error may carry arbitrary retry metadata.
+      // Only a bounded, integer 429 delay belongs in a client response.
+      // Other statuses must not disclose backend timing or emit Retry-After.
+      const retryAfterMs=status===429&&
+        Number.isSafeInteger(err?.retryAfterMs)&&
+        err.retryAfterMs>0&&err.retryAfterMs<=86400000?
+        err.retryAfterMs:0;
+      response(res,status,{error:code,...(retryAfterMs?{retryAfterMs}:{})},
+        retryAfterMs);
     }
   };
 }
