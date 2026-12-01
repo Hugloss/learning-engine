@@ -34,11 +34,9 @@ test('summary uses the same captured nested evaluation it validated',()=>{
  const first=valid(),evaluation=first.evaluation;let reads=0;
  Object.defineProperty(evaluation,'level',{enumerable:true,
   get(){reads++;return reads===1?'correct':'incorrect';}});
- const summary=Assessment.summarize([first]);
- assert.equal(summary.total,1);
- assert.equal(summary.byLevel.correct,1);
- assert.equal(summary.byLevel.incorrect,0);
- assert.equal(reads,1);
+ assert.throws(()=>Assessment.summarize([first]),
+  /Invalid assessment summary/);
+ assert.equal(reads,0,'dynamic level getter must not run');
 });
 test('valid empty and multiple result summaries remain unchanged',()=>{
  assert.equal(Assessment.summarize([]).total,0);
