@@ -368,3 +368,39 @@ test('nested response serializers and accessor-backed arrays cannot hide unsafe 
  assert.throws(()=>Public.validatePublicQuestion(accessor),
   /Invalid public question envelope/);
 });
+
+test('public and protected envelopes refuse unpaired Unicode surrogate code units',()=>{
+ for(const bad of ['Fråga \ud800','\udc00 svar','X\ud800Y','A\ud800\ud800\udc00']){
+  for(const field of ['prompt','stimulus','label','alt']){
+   const q=source();
+   const media=[{id:'safe-image',type:'image',url:'./assets/image.png',alt:'Safe'}];
+   if(field==='prompt'||field==='stimulus')q[field]=bad;
+   if(field==='label')q.responseSpec.options[0].label=bad;
+   if(field==='alt')media[0].alt=bad;
+   assert.throws(()=>Public.toPublicQuestion(q,{sessionId:'session-safe',media}),
+    /public question envelope|public stimulus|public option|Invalid static image/);
+  }
+  const q=source();
+  q.responseSpec.options=[
+   {id:'choice-'+'a'.repeat(32),label:'Safe first'},
+   {id:'choice-'+'b'.repeat(32),label:bad}];
+  assert.throws(()=>Public.toProtectedQuestion(q,{sessionId:'session-safe'}),
+   /Duplicate or unsafe public option/);
+  for(const field of ['sessionId','instanceId']){
+   const q=source();
+   const sessionId=field==='sessionId'?bad:'session-safe';
+   if(field==='instanceId')q.instanceId=bad;
+   assert.throws(()=>Public.toPublicQuestion(q,{sessionId}),
+    /Invalid public question envelope/);
+  }
+  assert.throws(()=>Public.toPublicQuestion(source(),{sessionId:'session-safe',
+   media:[{id:'safe-image',type:'image',url:'./assets/'+bad,alt:'Safe'}]}),
+   /Invalid static image asset/);
+ }
+ const emoji=source();
+ emoji.prompt='Barn 👨‍👩‍👧 lär sig 🐕';
+ emoji.responseSpec.options[0].label='👩🏽‍💻';
+ emoji.stimulus='Svenska ÅÄÖ';
+ const packet=Public.toPublicQuestion(emoji,{sessionId:'session-safe'});
+ assert.equal(JSON.parse(JSON.stringify(packet)).prompt,emoji.prompt);
+});
