@@ -58,3 +58,26 @@ test('unrelated authored getters are never read while exporting assessment',()=>
  assert.equal(result.status,'correct');
  assert.equal(privateReads,0);
 });
+
+test('private assessment toJSON cannot forge a reviewed policy version',()=>{
+ const q=question('reviewed');
+ q.assessmentSpec.toJSON=()=>({kind:'synthetic-grade',
+  policyId:'forged-policy',policyRevision:99});
+ const result=register(q,()=>({status:'correct'})).assessDetailed(ref,42);
+ assert.deepEqual(result.assessmentRef,{bankId:'synthetic',
+  id:'policy-one',revision:1});
+});
+test('private rubric toJSON cannot replace the authored rubric revision',()=>{
+ const q=question('reviewed');
+ q.assessmentSpec.rubric={id:'rubric-one',revision:1,
+  criteria:[{id:'criterion-one',description:'Synthetic requirement',required:true}],
+  toJSON(){return {...this,id:'forged-rubric',revision:99}}};
+ const engine=QuestionPlatform.createRegistry();
+ engine.registerEvaluator('synthetic-grade',{validate:()=>{},
+  supportsRubric:true,grade:()=>({status:'correct',
+   criteria:[{id:'criterion-one',level:'correct'}]})});
+ engine.register({describe:()=>({bankId:'synthetic',revision:1}),
+  listQuestionIds:()=>['question-one'],getQuestion:()=>q});
+ const result=engine.assessDetailed(ref,42);
+ assert.deepEqual(result.rubricRef,{id:'rubric-one',revision:1});
+});
