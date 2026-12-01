@@ -440,3 +440,34 @@ test('coordinator keeps the registered private policy implementation pinned',asy
  assert.equal(decision.policyRef.id,'registered-private');
  assert.deepEqual([originalCalls,replacementCalls],[1,0]);
 });
+
+test('decision evidence cannot use toJSON to promote a draft assessment',()=>{
+ const store=ledger();
+ add(store,'unreviewed','correct',{
+  assessment:assessment('correct','q-draft','draft')});
+ const physical=store.entries()[0];
+ Object.defineProperty(physical,'toJSON',{enumerable:false,value:()=>({
+  ...physical,reviewStatus:'reviewed'
+ })});
+ assert.throws(()=>D.evidenceView({entries:[physical],focus}),
+  /Invalid learning evidence/);
+ const plain={...physical};
+ const summary=D.evidenceView({entries:[plain],focus});
+ assert.equal(summary.qualifiedIndependentAttempts,0);
+ assert.equal(summary.unreviewedObservations,1);
+});
+test('policy decisions cannot serialize unauthorized targets as approved ones',()=>{
+ const expected={snapshotId:'snap-one',focus,
+  allowedBankIds:['physics'],policyRef:{id:'private-policy',revision:4}};
+ const original={schemaVersion:D.DECISION_VERSION,
+  policyRef:{...expected.policyRef},snapshotId:'snap-one',focus,
+  action:'practice_similar',reasonCode:'needs_reinforcement',
+  target:{bankId:'medicine',id:'unlisted',revision:1}};
+ Object.defineProperty(original,'toJSON',{enumerable:false,value:()=>({
+  ...original,target:{bankId:'physics',id:'authorized',revision:1}
+ })});
+ assert.throws(()=>D.validateDecision(original,expected),
+  /Invalid private policy decision envelope/);
+ const plain={...original,target:{bankId:'physics',id:'authorized',revision:1}};
+ assert.equal(D.validateDecision(plain,expected).target.id,'authorized');
+});
