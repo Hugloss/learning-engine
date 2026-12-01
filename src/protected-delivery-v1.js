@@ -577,8 +577,13 @@ function createProtectedDelivery({
           'unsafe_public_projection');
         const protectedMedia=Array.prototype.map.call(privateMedia,
           (image,index)=>({...image,id:'image-'+(index+1)}));
+        // Project only the approved presentation fields, never spread an
+        // arbitrary private adapter object into the output preparation.
+        const stimulus=presentation.stimulus;
         packet=toProtectedQuestion({
-          ...presentation,instanceId,ref,responseSpec:projected.publicSpec
+          instanceId,ref,prompt:presentation.prompt,
+          ...(stimulus==null?{}:{stimulus}),
+          responseSpec:projected.publicSpec
         },{sessionId:session.id,media:protectedMedia});
       }catch(_){throw reject('unsafe_public_projection')}
       // Opaque per-question choices must never become valid again later in
