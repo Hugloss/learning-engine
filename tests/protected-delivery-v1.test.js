@@ -705,3 +705,22 @@ test('changing private grade getter cannot rewrite accepted feedback or score co
  });
  assert.equal(reads,1);
 });
+
+test('changing private plan getters cannot switch the requested bank or question',async()=>{
+ const f=fixture();
+ let bankReads=0,idReads=0;
+ const ref={revision:1,
+  get bankId(){bankReads++;return bankReads===1?'physics':'clinical';},
+  get id(){idReads++;return idReads===1?'question-one':'unlisted-question';}
+ };
+ f.bank.plan=async()=>[ref];
+ const original=f.bank.present;
+ let presented;
+ f.bank.present=async args=>{presented=args.ref;return original(args)};
+ const started=await f.create(1);
+ const result=await f.issue(started.sessionId);
+ assert.equal(result.status,'question');
+ assert.deepEqual(presented,{bankId:'physics',id:'question-one',revision:1});
+ assert.deepEqual([bankReads,idReads],[1,1]);
+ assert.equal(JSON.stringify(result).includes('clinical'),false);
+});
