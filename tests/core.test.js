@@ -341,3 +341,34 @@ test('direct assessment validation checks physical evidence arrays, not overridd
   /Invalid or duplicate assessment evidence criteria/);
  assert.doesNotThrow(()=>Assessment.validateResult(grade));
 });
+
+test('assessment evidence cannot rebind a getter-backed question reference',()=>{
+ const q={responseSpec:{kind:'numeric'},
+  assessmentSpec:{kind:'numeric-exact',expected:42},
+  skillIds:['reading'],reviewStatus:'reviewed'};
+ let reads=0;
+ Object.defineProperty(q,'ref',{enumerable:true,get(){
+  reads++;return {bankId:'physics',id:reads<=2?'question-real':'question-forged',revision:1};
+ }});
+ assert.throws(()=>Assessment.fromEvaluator(q,{status:'correct'},
+  {id:'numeric',revision:1}),/Invalid assessment question reference/);
+ assert.equal(reads,0);
+ const ref={bankId:'physics',id:'question-real',revision:1};
+ const normal={ref,responseSpec:{kind:'numeric'},
+  assessmentSpec:{kind:'numeric-exact',expected:42},
+  skillIds:['reading'],reviewStatus:'reviewed'};
+ const grade=Assessment.fromEvaluator(normal,{status:'correct'},
+  {id:'numeric',revision:1});
+ assert.deepEqual(grade.questionRef,ref);
+});
+test('a changing original reference cannot redirect evidence during assessment',()=>{
+ const q={ref:{bankId:'physics',id:'question-real',revision:1},
+  responseSpec:{kind:'numeric'},assessmentSpec:{kind:'numeric-exact',expected:42},
+  reviewStatus:'reviewed'};
+ Object.defineProperty(q,'skillIds',{get(){
+  q.ref={bankId:'physics',id:'question-forged',revision:1};
+  return ['reading'];
+ }});
+ assert.throws(()=>Assessment.fromEvaluator(q,{status:'correct'},
+  {id:'numeric',revision:1}),/Assessment question reference changed during grading/);
+});

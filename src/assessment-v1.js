@@ -24,6 +24,22 @@
     Object.hasOwn(ref,'bankId')&&Object.hasOwn(ref,'id')&&
     Object.hasOwn(ref,'revision')&&validId(ref.bankId)&&validId(ref.id)&&
     Number.isSafeInteger(ref.revision)&&ref.revision>=1;
+  // A question reference is a canonical own-data identity. A getter on
+  // question.ref or its fields must not switch provenance after validation.
+  function snapshotQuestionRef(question){
+    if(!object(question))return null;
+    const field=Object.getOwnPropertyDescriptor(question,'ref');
+    if(!field||!Object.hasOwn(field,'value')||!object(field.value))return null;
+    const source=field.value;
+    if(Object.keys(source).length!==3)return null;
+    const checked={};
+    for(const key of ['bankId','id','revision']){
+      const descriptor=Object.getOwnPropertyDescriptor(source,key);
+      if(!descriptor||!Object.hasOwn(descriptor,'value'))return null;
+      checked[key]=descriptor.value;
+    }
+    return validRef(checked)?checked:null;
+  }
   const assert=(ok,message)=>{if(!ok)throw new Error(message);};
   // Assessment evidence comes from private grading adapters. JSON.stringify
   // would invoke an untrusted toJSON() and permit it to fabricate review
@@ -87,9 +103,9 @@
     return true;
   }
   function validateDefinition(question){
-    assert(object(question)&&object(question.ref)&&object(question.assessmentSpec),
-      'Missing assessment definition');
-    assert(validRef(question.ref),'Invalid assessment question reference');
+    assert(object(question)&&Object.hasOwn(question,'ref')&&
+      object(question.assessmentSpec),'Missing assessment definition');
+    assert(snapshotQuestionRef(question),'Invalid assessment question reference');
     const spec=question.assessmentSpec;
     if(spec.policyId!==undefined)assert(validId(spec.policyId),'Invalid assessment policy ID');
     if(spec.policyRevision!==undefined)
@@ -247,7 +263,9 @@
     return result;
   }
   function fromEvaluator(question,raw,evaluator){
+    const fixedRef=snapshotQuestionRef(question);
     validateDefinition(question);
+    assert(fixedRef,'Invalid assessment question reference');
     assert(object(raw)&&Object.hasOwn(STATUS_OUTCOME,raw.status),'Invalid evaluator outcome');
     const level=levelFor(raw.status,raw.level);
     if(raw.reason!==undefined)
@@ -260,12 +278,12 @@
       schemaVersion:SCHEMA_VERSION,
       status:raw.status,
       outcome:STATUS_OUTCOME[raw.status],
-      questionRef:{bankId:question.ref.bankId,id:question.ref.id,
-        revision:question.ref.revision},
+      questionRef:{bankId:fixedRef.bankId,id:fixedRef.id,
+        revision:fixedRef.revision},
       assessmentRef:{
-        bankId:question.ref.bankId,
-        id:spec.policyId||question.ref.id,
-        revision:spec.policyRevision||question.ref.revision
+        bankId:fixedRef.bankId,
+        id:spec.policyId||fixedRef.id,
+        revision:spec.policyRevision||fixedRef.revision
       },
       ...(spec.rubric?{rubricRef:{id:spec.rubric.id,
         revision:spec.rubric.revision}}:{}),
@@ -277,6 +295,10 @@
       evaluation:{level,criteria,...(raw.reason===undefined?{}:{reason:raw.reason})},
       evidence:{skillIds:[...question.skillIds],reviewStatus:question.reviewStatus||'unspecified'}
     };
+    const current=snapshotQuestionRef(question);
+    assert(current&&current.bankId===fixedRef.bankId&&
+      current.id===fixedRef.id&&current.revision===fixedRef.revision,
+      'Assessment question reference changed during grading');
     return validateResult(result);
   }
   function summarize(results){
