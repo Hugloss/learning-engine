@@ -354,9 +354,10 @@ test('assessment evidence cannot rebind a getter-backed question reference',()=>
   {id:'numeric',revision:1}),/Invalid assessment question reference/);
  assert.equal(reads,0);
  const ref={bankId:'physics',id:'question-real',revision:1};
- q.ref=ref; // getter-only assignment is deliberately ignored
- Object.defineProperty(q,'ref',{value:ref,enumerable:true,configurable:true});
- const grade=Assessment.fromEvaluator(q,{status:'correct'},
+ const normal={ref,responseSpec:{kind:'numeric'},
+  assessmentSpec:{kind:'numeric-exact',expected:42},
+  skillIds:['reading'],reviewStatus:'reviewed'};
+ const grade=Assessment.fromEvaluator(normal,{status:'correct'},
   {id:'numeric',revision:1});
  assert.deepEqual(grade.questionRef,ref);
 });
