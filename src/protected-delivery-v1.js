@@ -374,20 +374,27 @@ function validateAnswer(answer,spec,maxBytes){
   return answer;
 }
 function opaquePresentation(spec){
-  assert(isObj(spec)&&['single-choice','ordering','numeric','multi-select'].includes(spec.kind),
+  assert(isObj(spec),'unsafe_public_projection');
+  // Capture the response kind, choice inventory and selection count once.
+  // A changing private-presenter getter must not retarget the learner packet
+  // after the initial interaction contract was checked.
+  const kind=spec.kind;
+  assert(['single-choice','ordering','numeric','multi-select'].includes(kind),
     'unsafe_public_projection');
-  if(spec.kind==='numeric')return {publicSpec:{kind:'numeric'},optionMap:null};
-  assert(Array.isArray(spec.options)&&spec.options.length>=2&&
-    spec.options.length<=12,'unsafe_public_projection');
-  if(spec.kind==='multi-select')
-    assert(Number.isSafeInteger(spec.selectionCount)&&
-      spec.selectionCount>=1&&spec.selectionCount<spec.options.length,
+  if(kind==='numeric')return {publicSpec:{kind},optionMap:null};
+  const sourceOptions=spec.options;
+  const selectionCount=kind==='multi-select'?spec.selectionCount:undefined;
+  assert(Array.isArray(sourceOptions)&&sourceOptions.length>=2&&
+    sourceOptions.length<=12,'unsafe_public_projection');
+  if(kind==='multi-select')
+    assert(Number.isSafeInteger(selectionCount)&&
+      selectionCount>=1&&selectionCount<sourceOptions.length,
       'unsafe_public_projection');
   const ids=new Set(),map=Object.create(null),options=[];
   // Private option arrays may have overridden iterators or changing getters.
   // Read each physical option ID/label once before assigning an opaque ID.
-  for(let index=0;index<spec.options.length;index++){
-    const slot=Object.getOwnPropertyDescriptor(spec.options,index);
+  for(let index=0;index<sourceOptions.length;index++){
+    const slot=Object.getOwnPropertyDescriptor(sourceOptions,index);
     assert(slot&&Object.hasOwn(slot,'value'),'unsafe_public_projection');
     const option=slot.value;
     const id=option?.id,label=option?.label;
@@ -405,8 +412,8 @@ function opaquePresentation(spec){
     const other=randomInt(index+1);
     [options[index],options[other]]=[options[other],options[index]];
   }
-  return {publicSpec:{kind:spec.kind,options,
-    ...(spec.kind==='multi-select'?{selectionCount:spec.selectionCount}:{})},
+  return {publicSpec:{kind,options,
+    ...(kind==='multi-select'?{selectionCount}:{})},
     optionMap:map};
 }
 function canonicalAnswer(response,optionMap,kind){
