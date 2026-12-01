@@ -151,9 +151,10 @@
       // unrelated private-bank or mastered-skill label.
       const skillIds=[];
       for(let i=0;i<sourceSkills.length;i++){
-        if(!Object.hasOwn(sourceSkills,i))
+        const slot=Object.getOwnPropertyDescriptor(sourceSkills,i);
+        if(!slot||!Object.hasOwn(slot,'value'))
           throw new Error('Invalid question presentation');
-        skillIds.push(sourceSkills[i]);
+        skillIds.push(slot.value);
       }
       if(skillIds.some(skill=>typeof skill!=='string'||!refId.test(skill)))
         throw new Error('Invalid question presentation');
@@ -174,9 +175,10 @@
         // exact values that the learner will see.
         exposedOptions=[];
         for(let i=0;i<options.length;i++){
-          if(!Object.hasOwn(options,i))
+          const slot=Object.getOwnPropertyDescriptor(options,i);
+          if(!slot||!Object.hasOwn(slot,'value'))
             throw new Error('Invalid question presentation');
-          const option=options[i];
+          const option=slot.value;
           if(!option||typeof option!=='object'||Array.isArray(option))
             throw new Error('Invalid question presentation');
           exposedOptions.push({id:option.id,label:option.label});
