@@ -156,7 +156,9 @@
         throw new Error('Invalid question presentation');
       const kind=spec.kind,options=spec.options,
         selectionCount=spec.selectionCount;
-      if(typeof kind!=='string')throw new Error('Invalid question presentation');
+      if(!['single-choice','ordering','multi-select','numeric'].includes(kind)||
+         (kind!=='multi-select'&&selectionCount!==undefined))
+        throw new Error('Invalid question presentation');
       if((['single-choice','ordering','multi-select'].includes(kind)&&
           options===undefined)||(kind==='numeric'&&options!==undefined))
         throw new Error('Invalid question presentation');
