@@ -10,6 +10,8 @@ This package provides generic assessment, evidence, question projection, private
 npm test
 ```
 
+The [December 1 protected-delivery and evidence hardening checkpoint](docs/LEARNING-ENGINE-SECURITY-CYCLES-137-146-2026-12-01.md) records ten merged engine PRs, exact merge SHAs, reproduced defects, focused test limitations and remaining native/release gates. This is **not** a production qualification or release approval.
+
 The server-side delivery library and HTTP adapter require trusted production authentication, private bank and policy implementations, a durable cross-worker transactional store, and short-lived authorized media endpoints. The in-memory store is for tests only. A public repository does not itself imply an open-source license; package distribution remains `UNLICENSED` pending an explicit licensing choice.
 
 The original Ordjakten is currently a legacy public source snapshot, not the source of truth for new engine changes. See [SECURITY.md](SECURITY.md).
