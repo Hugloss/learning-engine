@@ -290,10 +290,14 @@
     const fixedRef=snapshotQuestionRef(question);
     validateDefinition(question);
     assert(fixedRef,'Invalid assessment question reference');
-    assert(object(raw)&&Object.hasOwn(STATUS_OUTCOME,raw.status),'Invalid evaluator outcome');
-    const level=levelFor(raw.status,raw.level);
-    if(raw.reason!==undefined)
-      assert(typeof raw.reason==='string'&&raw.reason.trim()&&raw.reason.length<=500,
+    assert(object(raw),'Invalid evaluator outcome');
+    // A private grader's getters can change during evidence construction.
+    // Own the validated primitive outcome and explanation exactly once.
+    const status=raw.status;
+    assert(Object.hasOwn(STATUS_OUTCOME,status),'Invalid evaluator outcome');
+    const level=levelFor(status,raw.level),reason=raw.reason;
+    if(reason!==undefined)
+      assert(typeof reason==='string'&&reason.trim()&&reason.length<=500,
         'Invalid evaluation reason');
     const criteria=normalizedCriteria(question,raw,level);
     const spec=question.assessmentSpec;
@@ -301,8 +305,8 @@
     const metadata=evaluator||{};
     const result={
       schemaVersion:SCHEMA_VERSION,
-      status:raw.status,
-      outcome:STATUS_OUTCOME[raw.status],
+      status,
+      outcome:STATUS_OUTCOME[status],
       questionRef:{bankId:fixedRef.bankId,id:fixedRef.id,
         revision:fixedRef.revision},
       assessmentRef:{
@@ -317,7 +321,7 @@
         revision:metadata.revision||1,
         source:metadata.source||'plugin'
       },
-      evaluation:{level,criteria,...(raw.reason===undefined?{}:{reason:raw.reason})},
+      evaluation:{level,criteria,...(reason===undefined?{}:{reason})},
       evidence:{skillIds:skills,reviewStatus:question.reviewStatus||'unspecified'}
     };
     const current=snapshotQuestionRef(question);
