@@ -222,3 +222,41 @@ request body, not an ambiguous sequence of competing representations.
   Isolated V8 checks are limited evidence, not proof of actual Node HTTP
   networking, real private bank integration or public HTTPS acceptance.
 
+
+## Grading and evidence data-only admission — December 1, 2026
+
+The public runtime's recorded mastery and submitted test evidence must never
+come from a getter-backed assessment field or a changed JSON serialization.
+The following invariants are implemented and regression-covered in merged
+engine PRs [#159](https://github.com/Hugloss/learning-engine/pull/159),
+[#160](https://github.com/Hugloss/learning-engine/pull/160),
+[#161](https://github.com/Hugloss/learning-engine/pull/161),
+[#162](https://github.com/Hugloss/learning-engine/pull/162),
+[#163](https://github.com/Hugloss/learning-engine/pull/163),
+[#164](https://github.com/Hugloss/learning-engine/pull/164) and
+[#165](https://github.com/Hugloss/learning-engine/pull/165):
+
+- **Record only physical graded evidence.** Validating a one-read getter does
+  not prove an independently reviewed outcome. Require bounded own data
+  descriptors for `evidence.reviewStatus`, assessment outcome/level, nested
+  skill/criterion arrays, assessment summaries and fallback grade `status`
+  *before* admitting a grade or counting an independent learning attempt.
+  Preserve legitimate distinct `draft` versus `reviewed` behavior.
+- **Preserve separate presentation compatibility deliberately.** The private
+  policy decision and focus projection contracts may snapshot some display
+  getters once where established compatibility tests require it, but recorded
+  learning evidence, ledger records and assessed mastery must use data-only
+  admission. Do not silently relax the latter to make a forged test pass.
+- **Never copy trusted state using runtime serializers.** An inherited
+  `Object.prototype.toJSON` or `Array.prototype.toJSON` may mutate a
+  previously validated learner question or assessment. Standalone session
+  display caches, result exports and evidence must use bounded own-data
+  snapshotting rather than `JSON.parse(JSON.stringify(...))`.
+- **No synthetic graduation.** Native Node suites and the actual four-repo
+  private-bank, browser, editorial and HTTPS acceptance workflow remain
+  mandatory. A passing focused isolated V8 test or merged PR does **not**
+  certify child learning progress, subject mastery or release readiness.
+
+The cross-repository PR/SHA receipts, source-exact isolated test counts and
+unverified release gates are retained in the private application checkpoint
+`Hugloss/learning-app/docs/LEARNING-INTEGRITY-CYCLES-167-180-2026-12-01.md`.
