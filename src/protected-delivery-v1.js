@@ -355,8 +355,9 @@ function opaquePresentation(spec){
   // Private option arrays may have overridden iterators or changing getters.
   // Read each physical option ID/label once before assigning an opaque ID.
   for(let index=0;index<spec.options.length;index++){
-    assert(Object.hasOwn(spec.options,index),'unsafe_public_projection');
-    const option=spec.options[index];
+    const slot=Object.getOwnPropertyDescriptor(spec.options,index);
+    assert(slot&&Object.hasOwn(slot,'value'),'unsafe_public_projection');
+    const option=slot.value;
     const id=option?.id,label=option?.label;
     assert(isObj(option)&&validToken(id)&&
       typeof label==='string'&&label.trim().length>0&&
