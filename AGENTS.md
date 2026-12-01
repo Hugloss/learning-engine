@@ -198,3 +198,27 @@ See [the ten-PR engine hardening checkpoint](docs/LEARNING-ENGINE-SECURITY-CYCLE
 - Pin private grading ports at authorization/registration and standalone session setup. A later `validate`, `grade`, `assessDetailed`, `assess` or `present` method replacement must not retarget assessment provenance, promote a wrong answer or erase detailed evidence. Preserve the original method receiver where legacy adapters rely on it.
 - For authenticated tenant/subject IDs, reject malformed UTF-16 surrogates and enforce length before string trimming. Valid Swedish text and paired emoji must remain compatible where the corresponding contract permits them.
 - Only the real native `npm test`, multi-repository integration and browser/editorial/HTTPS acceptance steps can qualify release readiness. Isolated source-exact JavaScript tests must always be reported as limited evidence.
+
+
+## Canonical protected JSON admission — 1 December 2026
+
+The server-only protected v1 HTTP adapter accepts at most one bounded
+request body, not an ambiguous sequence of competing representations.
+
+- Before interpreting any bank ID, answer or other authority-bearing
+  JSON, reject duplicate object keys (including Unicode-escaped aliases)
+  in the original UTF-8 input. A native `JSON.parse` silently uses the
+  last duplicate key; that is not an authoritative request contract.
+- Reject any parsed nonfinite JSON number. Although `1e999` is legal
+  JSON syntax, JavaScript parses it as `Infinity` and it cannot be a
+  safe count, ordering input or private learning datum. Maintain the
+  existing byte cap and JSON Content-Type restrictions.
+- Never substitute source-text scans for operation-specific schema
+  validation or the authenticated bank's own permission and grading
+  checks. Valid canonical session JSON must stay compatible.
+- Keep the paired negative and positive native tests in
+  `tests/http-adapter-v1.test.js`. The implementation is documented
+  in [engine PR #142](https://github.com/Hugloss/learning-engine/pull/142).
+  Isolated V8 checks are limited evidence, not proof of actual Node HTTP
+  networking, real private bank integration or public HTTPS acceptance.
+
