@@ -618,10 +618,13 @@ function createProtectedDelivery({
             verifiedPacket.responseSpec.kind),mode:session.mode
         });
       }catch(_){throw reject('private_grading_unavailable')}
+      // A private grader may supply a changing getter. Validate one owned
+      // status and use the exact same value for counters and feedback.
+      const gradeStatus=graded?.status;
       assert(isObj(graded)&&[
         'correct','incorrect','partial','needs-review','ungraded','invalid'
-      ].includes(graded.status),'private_grading_unavailable');
-      if(graded.status==='invalid'){
+      ].includes(gradeStatus),'private_grading_unavailable');
+      if(gradeStatus==='invalid'){
         item.invalidSubmissions+=1;
         return {status:'invalid_answer',remainingSubmissions:
           Math.max(0,settings.maxInvalidSubmissions-item.invalidSubmissions),
@@ -630,15 +633,15 @@ function createProtectedDelivery({
       item.answered=true;
       item.packet=null; // Discard previously exposed content from active store.
       item.optionMap=null; // Canonical answer IDs are no longer needed.
-      item.grade=graded.status; // No raw answer or private explanation stored.
+      item.grade=gradeStatus; // No raw answer or private explanation stored.
       session.answered+=1;
-      session.counts[graded.status]+=1;
+      session.counts[gradeStatus]+=1;
       if(session.answered===session.refs.length)session.phase='completed';
       return {
         status:'recorded',
         progress:safeProgress(session),
         // Exam secrecy: no grading feedback before session completion.
-        ...(session.mode==='train'?{feedback:{status:graded.status}}:{})
+        ...(session.mode==='train'?{feedback:{status:gradeStatus}}:{})
       };
     });
   }
