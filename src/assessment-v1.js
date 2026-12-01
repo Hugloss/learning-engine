@@ -344,7 +344,7 @@
       const slot=Object.getOwnPropertyDescriptor(results,i);
       assert(slot&&Object.hasOwn(slot,'value'),'Invalid assessment summary');
       let row;
-      try{row=copy(slot.value)}
+      try{row=copy(slot.value,{dataOnly:true})}
       catch(_){throw new Error('Invalid assessment summary')}
       validateResult(row);
       byOutcome[row.outcome]+=1;
