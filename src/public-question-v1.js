@@ -128,6 +128,10 @@ function toPublicQuestion(presentation,{sessionId,media=[]}={}){
  const responseSpec=presentation?.responseSpec;
  check(plain(presentation)&&plain(responseSpec),
   'Invalid question presentation');
+ // Capture the interaction kind and options once. A private adapter's
+ // changing getter must not turn a reviewed choice into a numeric question.
+ const kind=responseSpec.kind,selectionCount=responseSpec.selectionCount,
+   rawOptions=responseSpec.options;
  // Reject a massive or holey caller collection BEFORE invoking Array.map.
  // Both limits are part of the public v1 envelope contract.
  const denseList=items=>{
@@ -138,18 +142,18 @@ function toPublicQuestion(presentation,{sessionId,media=[]}={}){
  };
  check(Array.isArray(media)&&media.length<=6&&denseList(media),
   'Invalid public media list');
- if(['single-choice','ordering','multi-select'].includes(responseSpec.kind))
-  check(Array.isArray(responseSpec.options)&&
-   responseSpec.options.length>=2&&responseSpec.options.length<=12&&
-   denseList(responseSpec.options),'Invalid public answer options');
+ const choiceKind=['single-choice','ordering','multi-select'].includes(kind);
+ if(choiceKind)
+  check(Array.isArray(rawOptions)&&
+   rawOptions.length>=2&&rawOptions.length<=12&&
+   denseList(rawOptions),'Invalid public answer options');
  const publicResponse={
-  kind:responseSpec.kind,
-  ...(['single-choice','ordering','multi-select'].includes(responseSpec.kind)?
-   {options:Array.isArray(responseSpec.options)?
-    Array.prototype.map.call(responseSpec.options,x=>({
-     id:x?.id,label:x?.label})):null}:{}),
-  ...(responseSpec.kind==='multi-select'?
-   {selectionCount:responseSpec.selectionCount}:{})
+  kind,
+  ...(choiceKind?{
+   options:Array.prototype.map.call(rawOptions,x=>({
+    id:x?.id,label:x?.label}))
+  }:{}),
+  ...(kind==='multi-select'?{selectionCount}:{})
  };
  // Capture each authorized field once before creating the reviewed
  // envelope. An adapter getter must not retarget a question between reads.
