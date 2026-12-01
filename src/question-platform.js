@@ -204,6 +204,48 @@
       }
     };
   }
+  // Evidence provenance uses only approved policy/rubric metadata, never a
+  // private spec's toJSON hook, dynamic getter, or correct-answer contents.
+  function ownAssessmentValue(row,key,optional=false){
+    assert(obj(row),'Invalid assessment definition snapshot');
+    const descriptor=Object.getOwnPropertyDescriptor(row,key);
+    if(!descriptor){
+      if(optional)return undefined;
+      throw new Error('Invalid assessment definition snapshot');
+    }
+    assert(Object.hasOwn(descriptor,'value'),
+      'Invalid assessment definition snapshot');
+    return descriptor.value;
+  }
+  function snapshotAssessmentMetadata(spec){
+    const captured={kind:ownAssessmentValue(spec,'kind')};
+    for(const field of ['policyId','policyRevision']){
+      const value=ownAssessmentValue(spec,field,true);
+      if(value!==undefined)captured[field]=value;
+    }
+    const rubric=ownAssessmentValue(spec,'rubric',true);
+    if(rubric!==undefined){
+      const raw=ownAssessmentValue(rubric,'criteria');
+      assert(Array.isArray(raw)&&raw.length>0&&raw.length<=32,
+        'Invalid assessment definition snapshot');
+      const criteria=[];
+      for(let index=0;index<raw.length;index++){
+        const slot=Object.getOwnPropertyDescriptor(raw,index);
+        assert(slot&&Object.hasOwn(slot,'value'),
+          'Invalid assessment definition snapshot');
+        const row=slot.value,criterion={
+          id:ownAssessmentValue(row,'id'),
+          description:ownAssessmentValue(row,'description')
+        };
+        const required=ownAssessmentValue(row,'required',true);
+        if(required!==undefined)criterion.required=required;
+        criteria.push(criterion);
+      }
+      captured.rubric={id:ownAssessmentValue(rubric,'id'),
+        revision:ownAssessmentValue(rubric,'revision'),criteria};
+    }
+    return captured;
+  }
   function createRegistry(){
     const banks=new Map();
     const evaluators=new Map([['single-choice',choiceEvaluator()],['numeric',numericEvaluator()],
@@ -375,7 +417,7 @@
       // qualify a completed attempt. A custom grader must never promote a
       // draft to reviewed or rewrite its assessment revision after grading.
       let assessmentSpec;
-      try{assessmentSpec=JSON.parse(JSON.stringify(question.assessmentSpec))}
+      try{assessmentSpec=snapshotAssessmentMetadata(question.assessmentSpec)}
       catch(_){throw new Error('Invalid assessment definition snapshot')}
       const raw=evaluator.grade(question,response);
       const builtin=['single-choice','numeric','ordering','multi-select'].includes(kind);
