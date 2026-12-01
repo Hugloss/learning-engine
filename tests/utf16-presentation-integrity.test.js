@@ -17,7 +17,7 @@ function standalone(prompt){
  },{mode:'train',refs:[ref]});
 }
 test('malformed surrogate prompts fail before registry admission',()=>{
- for(const bad of ['Broken \\uD800','Broken \\uDC00']){
+ for(const bad of ['Broken \uD800','Broken \uDC00']){
   assert.throws(()=>QuestionPlatform.createRegistry().register(bank(bad)),
    /Invalid question text or skills/);
  }
@@ -26,7 +26,7 @@ test('malformed surrogate prompts fail before registry admission',()=>{
  assert.equal(registry.present(ref).prompt,'Familjen 👨‍👩‍👧 lär sig');
 });
 test('malformed surrogate prompts cannot be presented or graded',()=>{
- for(const bad of ['Broken \\uD800','Broken \\uDC00']){
+ for(const bad of ['Broken \uD800','Broken \uDC00']){
   const session=standalone(bad);
   assert.throws(()=>session.current(),/Invalid question presentation/);
   assert.throws(()=>session.answer(42),/Invalid question presentation/);
