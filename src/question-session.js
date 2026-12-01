@@ -248,7 +248,15 @@
         Reflect.apply(assessPort,registry,[{...row.ref},response]);
       // Only a validated grading status can become feedback or final
       // evidence. Never retain assessor-owned objects or extra private keys.
-      const status=rawGrade?.status;
+      // An assessor's status must be a physical returned value, not a
+      // getter (or inherited property) that can fabricate correct feedback.
+      let status;
+      try{
+        const slot=rawGrade&&typeof rawGrade==='object'&&
+          !Array.isArray(rawGrade)?
+          Object.getOwnPropertyDescriptor(rawGrade,'status'):null;
+        status=slot&&Object.hasOwn(slot,'value')?slot.value:null;
+      }catch(_){throw new Error('Invalid question assessment result')}
       if(!rawGrade||typeof rawGrade!=='object'||![
         'correct','incorrect','partial','needs-review','ungraded',
         'invalid','incomplete'
