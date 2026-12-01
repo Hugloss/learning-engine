@@ -575,8 +575,13 @@ function createProtectedDelivery({
         assert(Array.isArray(privateMedia)&&
           privateMedia.length<=6&&denseArray(privateMedia),
           'unsafe_public_projection');
+        // Media rows can carry private asset metadata and getters.
+        // Transfer only the fields needed by the protected media contract.
         const protectedMedia=Array.prototype.map.call(privateMedia,
-          (image,index)=>({...image,id:'image-'+(index+1)}));
+          (image,index)=>({
+            id:'image-'+(index+1),type:image?.type,url:image?.url,
+            alt:image?.alt
+          }));
         // Project only the approved presentation fields, never spread an
         // arbitrary private adapter object into the output preparation.
         const stimulus=presentation.stimulus;
