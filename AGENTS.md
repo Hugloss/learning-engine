@@ -41,6 +41,17 @@ Keep `question-platform` and `question-session` APIs compatible with the legacy 
 4. **Independent attempts.** Preserve question instance ID, bank, question revision, assessment policy revision and evidence provenance. Duplicate attempt IDs and repeated independently qualified instance IDs fail at record time without modifying the ledger. Assistance, hints, retries, revealed answer and independent success must not be silently pooled.
 5. **Unknown mastery.** A model/learner summary with insufficient evidence must remain unknown/insufficient. Do not calculate universal `novice` or `expert` thresholds without validated private subject-specific policy.
 6. **Public projection only.** A public question object contains only explicitly allowed client-visible fields; no answer key, private recommendation policy, secret bank reference or internal correct-option IDs. Every public/protected prompt, stimulus, choice label and media alt text must reject invisible/bidirectional controls while preserving legitimate joined emoji and multiline learning text; add synthetic negative projection tests for any new display field. Option labels must also be distinct after Unicode NFC, Swedish case-folding and whitespace normalization, even when the choices have different opaque IDs. Enforce the same uniqueness during `QuestionPlatform` registration for single-choice, ordering and multi-select; do not defer ambiguous authored alternatives until browser projection. Also reject invisible or bidi-control text in prompts, optional situations and option labels at **registration**, including numeric questions: bank-neutral `present()` is consumed outside the public projection wrapper. Numeric authored interactions must not carry choice options or multi-select counts: the same rule already applies to public numeric responses, and invalid authoring should fail before presentation.
+   **Display/wire integrity:** The public and protected envelope implementations
+   must reject isolated UTF-16 surrogate code units in every child-facing text
+   field, optional situation, choice label, media alt text, image URL and
+   opaque envelope identifier, not silently convert them during JSON or
+   URL transport. Continue to accept ordinary Swedish ÅÄÖ and legitimate
+   astral/joined emoji. Check each bounded string's length **before** calling
+   `.trim()` or other expensive Unicode processing. Add synthetic regressions
+   for all public/protected entry points and verify ordinary valid text
+   remains compatible. The generic engine still owns no private question
+   bank, grading keys, or subject-specific editorial approval.
+
 7. **Provider-neutral ports.** Consumer banks and policies supply their own implementations through injected typed ports. The engine must not import hidden server policies, external model providers, database clients, personal learner records or live bank data.
 8. **Play versus test.** Exam-mode feedback, grading keys and review explanations remain withheld until the exact authorized completion condition; training-only hints cannot leak into sealed test response.
 
