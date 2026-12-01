@@ -54,7 +54,7 @@
   // would invoke an untrusted toJSON() and permit it to fabricate review
   // status, outcome or policy metadata before the actual row is validated.
   // Read only bounded physical JSON-like fields; a getter is captured once.
-  function copy(value){
+  function copy(value,{dataOnly=false}={}){
     const path=new WeakSet();
     let remaining=2048;
     function clone(input,depth){
@@ -88,7 +88,8 @@
           if(key==='__proto__'||key==='constructor'||key==='prototype')
             throw new Error('Invalid assessment evidence snapshot');
           const item=Object.getOwnPropertyDescriptor(input,key);
-          if(!item)throw new Error('Invalid assessment evidence snapshot');
+          if(!item||dataOnly&&!Object.hasOwn(item,'value'))
+            throw new Error('Invalid assessment evidence snapshot');
           const raw=Object.hasOwn(item,'value')?item.value:input[key];
           if(raw!==undefined)result[key]=clone(raw,depth+1);
         }
@@ -378,7 +379,7 @@
         observedDay>=0&&observedDay<=200000),'Invalid observation day');
       // Capture exactly the validated assessment. Dynamic getter values
       // cannot convert draft evidence into a reviewed success afterward.
-      try{assessment=copy(assessment)}catch(_){
+      try{assessment=copy(assessment,{dataOnly:true})}catch(_){
         throw new Error('Invalid assessment evidence snapshot');
       }
       validateResult(assessment);
