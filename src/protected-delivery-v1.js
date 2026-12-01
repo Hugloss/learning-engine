@@ -288,8 +288,11 @@ function validatePlan(rows,count,bankId){
   // The actual planned positions, not an adapter-overridden Array.map or
   // iterator, define which private questions may enter an authorized session.
   const refs=[];
-  for(let index=0;index<count;index++)
-    refs.push(validateRef(rows[index],bankId));
+  for(let index=0;index<count;index++){
+    const slot=Object.getOwnPropertyDescriptor(rows,index);
+    assert(slot&&Object.hasOwn(slot,'value'),'invalid_private_plan');
+    refs.push(validateRef(slot.value,bankId));
+  }
   // An updated revision is still the same learning question. Do not allow
   // two versions of one canonical ID to masquerade as independent items.
   const unique=new Set(refs.map(row=>row.bankId+'/'+row.id));
