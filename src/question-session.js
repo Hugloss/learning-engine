@@ -214,6 +214,10 @@
       if(row.grade!==null)throw new Error('Question was already answered');
       if(!['unknown','none','hint','retry','revealed'].includes(assistance))
         throw new Error('Invalid assistance observation');
+      // Grading may be requested before current(); never accept evidence
+      // for a question whose learner-facing presentation failed validation.
+      // Validate and cache the original packet before invoking the grader.
+      if(row.publicPacket===null)current();
       const detailed=typeof registry.assessDetailed==='function'?
         registry.assessDetailed({...row.ref},response):null;
       // A private assessment adapter may reuse or mutate its result object

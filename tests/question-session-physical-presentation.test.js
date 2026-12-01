@@ -76,3 +76,21 @@ test('ordinary numeric and multi-select presentations remain valid',()=>{
  assert.equal(multi.selectionCount,1);
  assert.deepEqual(multi.options,options());
 });
+
+test('answer cannot grade an invalid presentation before current is called',()=>{
+ const packet={prompt:'',skillIds:['reading'],
+  responseSpec:{kind:'numeric'}};
+ let graded=0;
+ const session=QuestionSession.create({
+  present:()=>packet,
+  assess:()=>{graded++;return {status:'correct'};}
+ },{mode:'train',refs:[ref]});
+ assert.throws(()=>session.answer(42),/Invalid question presentation/);
+ assert.equal(graded,0,'invalid display must not reach the grader');
+ assert.equal(session.snapshot().answered,0);
+ packet.prompt='Valid repaired question';
+ assert.equal(session.answer(42).accepted,true);
+ assert.equal(graded,1);
+ assert.equal(session.current().question.prompt,'Valid repaired question');
+ assert.equal(session.finish().correct,1);
+});
