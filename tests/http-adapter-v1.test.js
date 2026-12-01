@@ -186,3 +186,46 @@ test('HTTP error retry metadata is bounded and limited to 429 responses',async()
   await new Promise(resolve=>server.close(resolve));
  }
 });
+
+test('HTTP error serialization never executes injected error getters',async()=>{
+ const session='a'.repeat(43),token='alice-synthetic-test-token';
+ let current;
+ const fake={
+  createSession:async()=>({}),nextQuestion:async()=>({}),
+  submitAnswer:async()=>({}),
+  async summary(){throw current;}
+ };
+ const server=http.createServer(HttpAdapter.createHttpHandler(fake));
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+ const root='http://127.0.0.1:'+server.address().port;
+ try{
+  for(const name of ['code','retryAfterMs']){
+   let reads=0;
+   current=Object.assign(Error('Never disclose backend details'),{
+    ...(name==='retryAfterMs'?{code:'cooldown'}:{})
+   });
+   Object.defineProperty(current,name,{get(){
+    reads++;throw Error('untrusted accessor executed');
+   }});
+   const response=await fetch(root+'/v1/learning/sessions/'+session,{
+    headers:{Authorization:'Bearer '+token}});
+   assert.equal(response.status,name==='code'?503:429);
+   assert.equal(response.headers.get('retry-after'),null);
+   const payload=await response.json();
+   assert.equal(payload.error,name==='code'?'service_unavailable':'cooldown');
+   assert.equal(Object.hasOwn(payload,'retryAfterMs'),false);
+   assert.equal(reads,0,'Error getter executed while preparing HTTP response');
+  }
+  current=Object.assign(Error('Private error'),{code:'cooldown',
+   retryAfterMs:30_000});
+  const ordinary=await fetch(root+'/v1/learning/sessions/'+session,{
+   headers:{Authorization:'Bearer '+token}});
+  assert.equal(ordinary.status,429);
+  assert.equal(ordinary.headers.get('retry-after'),'30');
+  assert.deepEqual(await ordinary.json(),
+   {error:'cooldown',retryAfterMs:30_000});
+ }finally{
+  server.closeAllConnections();
+  await new Promise(resolve=>server.close(resolve));
+ }
+});
