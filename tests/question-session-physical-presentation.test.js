@@ -48,3 +48,31 @@ test('dynamic option labels are projected once and cannot switch after validatio
  assert.equal(presented.question.responseSpec.options[0].label,'Actual option');
  assert.equal(reads,1);
 });
+
+test('unrecognized interaction kinds fail closed before display',()=>{
+ for(const kind of ['mystery','numeric-exact','']){
+  const session=create({prompt:'Read first',skillIds:['reading'],
+   responseSpec:{kind}});
+  assert.throws(()=>session.current(),/Invalid question presentation/);
+ }
+});
+test('selection counts are exclusive to multi-select presentations',()=>{
+ for(const kind of ['numeric','single-choice','ordering']){
+  const responseSpec={kind,selectionCount:1,
+   ...(kind==='numeric'?{}:{options:options()})};
+  const session=create({prompt:'Read first',skillIds:['reading'],
+   responseSpec});
+  assert.throws(()=>session.current(),/Invalid question presentation/);
+ }
+});
+test('ordinary numeric and multi-select presentations remain valid',()=>{
+ const numeric=create({prompt:'Number?',skillIds:['reading'],
+  responseSpec:{kind:'numeric'}}).current().question.responseSpec;
+ assert.deepEqual(numeric,{kind:'numeric'});
+ const multi=create({prompt:'Select?',skillIds:['reading'],
+  responseSpec:{kind:'multi-select',selectionCount:1,options:options()}})
+  .current().question.responseSpec;
+ assert.equal(multi.kind,'multi-select');
+ assert.equal(multi.selectionCount,1);
+ assert.deepEqual(multi.options,options());
+});
