@@ -195,8 +195,24 @@ function cleanState(state,now){
     for(let index=0;index<items.length;index++)rows.push(items[index]);
     return rows;
   }
-  const starts=capture(state.starts),reveals=capture(state.reveals),
-    sessions=capture(state.sessions);
+  const starts=capture(state.starts),reveals=capture(state.reveals);
+  // A stored session must be detached from adapter getters before the active
+  // session gate. Otherwise phase can be "active" during validation and
+  // "completed" when checking whether another session may start.
+  const sessions=capture(state.sessions).map(source=>{
+    assert(isObj(source),'storage_unavailable');
+    const keys=Object.keys(source);
+    assert(keys.length<=32,'storage_unavailable');
+    const row={};
+    for(const key of keys){
+      assert(!['__proto__','constructor','prototype'].includes(key),
+        'storage_unavailable');
+      const slot=Object.getOwnPropertyDescriptor(source,key);
+      assert(slot&&Object.hasOwn(slot,'value'),'storage_unavailable');
+      row[key]=slot.value;
+    }
+    return row;
+  });
   assert((state.lastClockAt===null||Number.isSafeInteger(state.lastClockAt)&&
     state.lastClockAt>=0)&&
     (state.lastRevealAt===null||Number.isSafeInteger(state.lastRevealAt)&&
