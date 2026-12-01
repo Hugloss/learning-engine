@@ -262,6 +262,21 @@
       'Incomplete assessment provenance');
     return result;
   }
+  function capturedAssessmentSkills(question){
+    // Authored skill evidence must match the physical, bounded labels.
+    // Symbol.iterator may otherwise substitute unlisted skill identities.
+    const source=question.skillIds;
+    assert(Array.isArray(source)&&source.length>0&&source.length<=64,
+      'Invalid assessment skill evidence');
+    const ids=[];
+    for(let index=0;index<source.length;index++){
+      const slot=Object.getOwnPropertyDescriptor(source,index);
+      assert(slot&&Object.hasOwn(slot,'value')&&validId(slot.value),
+        'Invalid assessment skill evidence');
+      ids.push(slot.value);
+    }
+    return ids;
+  }
   function fromEvaluator(question,raw,evaluator){
     const fixedRef=snapshotQuestionRef(question);
     validateDefinition(question);
@@ -273,6 +288,7 @@
         'Invalid evaluation reason');
     const criteria=normalizedCriteria(question,raw,level);
     const spec=question.assessmentSpec;
+    const skills=capturedAssessmentSkills(question);
     const metadata=evaluator||{};
     const result={
       schemaVersion:SCHEMA_VERSION,
@@ -293,7 +309,7 @@
         source:metadata.source||'plugin'
       },
       evaluation:{level,criteria,...(raw.reason===undefined?{}:{reason:raw.reason})},
-      evidence:{skillIds:[...question.skillIds],reviewStatus:question.reviewStatus||'unspecified'}
+      evidence:{skillIds:skills,reviewStatus:question.reviewStatus||'unspecified'}
     };
     const current=snapshotQuestionRef(question);
     assert(current&&current.bankId===fixedRef.bankId&&

@@ -372,3 +372,19 @@ test('a changing original reference cannot redirect evidence during assessment',
  assert.throws(()=>Assessment.fromEvaluator(q,{status:'correct'},
   {id:'numeric',revision:1}),/Assessment question reference changed during grading/);
 });
+
+test('assessment evidence uses physical skill IDs, not an injected iterator',()=>{
+ const skills=['actual-skill'];
+ skills[Symbol.iterator]=function*(){yield 'forged-skill';};
+ const q={ref:{bankId:'physics',id:'question-real',revision:1},
+  responseSpec:{kind:'numeric'},assessmentSpec:{kind:'numeric-exact',expected:42},
+  skillIds:skills,reviewStatus:'reviewed'};
+ const grade=Assessment.fromEvaluator(q,{status:'correct'},
+  {id:'numeric',revision:1});
+ assert.deepEqual(grade.evidence.skillIds,['actual-skill']);
+ const sparse=[,];
+ sparse[Symbol.iterator]=function*(){yield 'actual-skill';};
+ q.skillIds=sparse;
+ assert.throws(()=>Assessment.fromEvaluator(q,{status:'correct'},
+  {id:'numeric',revision:1}),/Invalid assessment skill evidence/);
+});
