@@ -125,9 +125,9 @@ function validatePublicQuestion(question){
 // By design: strip every unknown/internal field (answer keys, rubrics, skill
 // graph, provenance and selection weights). No private source is serialized.
 function toPublicQuestion(presentation,{sessionId,media=[]}={}){
- check(plain(presentation)&&plain(presentation.responseSpec),
+ const responseSpec=presentation?.responseSpec;
+ check(plain(presentation)&&plain(responseSpec),
   'Invalid question presentation');
- const responseSpec=presentation.responseSpec;
  // Reject a massive or holey caller collection BEFORE invoking Array.map.
  // Both limits are part of the public v1 envelope contract.
  const denseList=items=>{
@@ -151,13 +151,18 @@ function toPublicQuestion(presentation,{sessionId,media=[]}={}){
   ...(responseSpec.kind==='multi-select'?
    {selectionCount:responseSpec.selectionCount}:{})
  };
+ // Capture each authorized field once before creating the reviewed
+ // envelope. An adapter getter must not retarget a question between reads.
+ const privateRef=presentation.ref,stimulus=presentation.stimulus;
+ const publicRef=privateRef?{
+  bankId:privateRef.bankId,id:privateRef.id,revision:privateRef.revision
+ }:null;
  const question={
   schemaVersion:SCHEMA_VERSION,sessionId,
   instanceId:presentation.instanceId,
-  ref:presentation.ref?{bankId:presentation.ref.bankId,id:presentation.ref.id,
-   revision:presentation.ref.revision}:null,
+  ref:publicRef,
   prompt:presentation.prompt,
-  ...(presentation.stimulus==null?{}:{stimulus:presentation.stimulus}),
+  ...(stimulus==null?{}:{stimulus}),
   responseSpec:publicResponse,
   media:Array.prototype.map.call(media,item=>({
    id:item?.id,type:item?.type,url:item?.url,alt:item?.alt}))
