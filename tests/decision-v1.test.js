@@ -207,10 +207,12 @@ test('duplicate and oversized rubric observations cannot inflate criterion needs
 test('independent evidence cannot replay one issued instance with another attempt ID',()=>{
  const store=ledger();
  add(store,'first','correct',{instanceId:'same-issue'});
- add(store,'second','correct',{instanceId:'same-issue'});
- assert.throws(()=>D.evidenceView({entries:store.entries(),focus}),
+ // The ledger now rejects duplicate qualified instances at write time.
+ // Build external evidence directly to exercise this *decision* boundary.
+ const first=store.entries()[0];
+ const rows=[first,{...first,attemptId:'attempt:second'}];
+ assert.throws(()=>D.evidenceView({entries:rows,focus}),
   /Duplicate independently qualified question instance/);
- const rows=store.entries();
  rows[1].assistance='retry';
  const safe=D.evidenceView({entries:rows,focus});
  assert.equal(safe.observedAttempts,2);
@@ -221,10 +223,10 @@ test('independent evidence cannot replay one issued instance with another attemp
 test('policy evidence rejects an unassisted result after a hint on the same instance',()=>{
  const store=ledger();
  add(store,'hint','correct',{instanceId:'shared-instance',assistance:'hint'});
- add(store,'later','correct',{instanceId:'shared-instance',assistance:'none'});
- assert.throws(()=>D.evidenceView({entries:store.entries(),focus}),
+ const first=store.entries()[0];
+ const valid=[first,{...first,attemptId:'attempt:later',assistance:'none'}];
+ assert.throws(()=>D.evidenceView({entries:valid,focus}),
   /Duplicate independently qualified question instance/);
- const valid=store.entries();
  valid[1].assistance='retry';
  assert.equal(D.evidenceView({entries:valid,focus}).qualifiedIndependentAttempts,0);
 });
