@@ -404,3 +404,45 @@ test('public and protected envelopes refuse unpaired Unicode surrogate code unit
  const packet=Public.toPublicQuestion(emoji,{sessionId:'session-safe'});
  assert.equal(JSON.parse(JSON.stringify(packet)).prompt,emoji.prompt);
 });
+
+test('oversized public and protected envelope strings fail before trim',()=>{
+ const original=String.prototype.trim;
+ let expensiveTrims=0;
+ const huge=' '.repeat(100000);
+ try{
+  String.prototype.trim=function(){
+   if(this.length>10000){
+    expensiveTrims++;
+    throw Error('Oversized trim was called');
+   }
+   return original.call(this);
+  };
+  for(const field of ['prompt','stimulus','label','alt']){
+   const q=source(),media=[{id:'safe-image',type:'image',
+    url:'./assets/image.png',alt:'Safe'}];
+   if(field==='prompt'||field==='stimulus')q[field]=huge;
+   if(field==='label')q.responseSpec.options[0].label=huge;
+   if(field==='alt')media[0].alt=huge;
+   assert.throws(()=>Public.toPublicQuestion(q,{sessionId:'session-safe',media}),
+    /public question envelope|public stimulus|public option|Invalid static image/);
+  }
+  for(const field of ['sessionId','instanceId']){
+   const q=source();
+   if(field==='instanceId')q.instanceId=huge;
+   assert.throws(()=>Public.toPublicQuestion(q,{
+    sessionId:field==='sessionId'?huge:'session-safe'}),
+    /Invalid public question envelope/);
+  }
+  const q=source();
+  q.responseSpec.options=[
+   {id:'choice-'+'a'.repeat(32),label:'First'},
+   {id:'choice-'+'b'.repeat(32),label:huge}];
+  assert.throws(()=>Public.toProtectedQuestion(q,{sessionId:'session-safe'}),
+   /Duplicate or unsafe public option/);
+  const good=Public.toPublicQuestion(source(),{sessionId:'session-safe'});
+  assert.equal(good.prompt,'Vilken struktur visas?');
+ }finally{
+  String.prototype.trim=original;
+ }
+ assert.equal(expensiveTrims,0);
+});

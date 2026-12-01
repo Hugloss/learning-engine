@@ -14,12 +14,12 @@ const EMOJI_JOINER=/\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier})?\u200
 // before JSON or URL transport can silently replace it with U+FFFD.
 const UNPAIRED_SURROGATE=/[\uD800-\uDFFF]/u;
 const safeJoiners=value=>!value.replace(EMOJI_JOINER,'').includes('\u200D');
-const validText=x=>typeof x==='string'&&x.trim().length>0&&
- x.length<=4000&&!INVISIBLE.test(x)&&
+const validText=x=>typeof x==='string'&&x.length<=4000&&
+ x.trim().length>0&&!INVISIBLE.test(x)&&
  !UNPAIRED_SURROGATE.test(x)&&safeJoiners(x);
 // Envelope keys are opaque identifiers, never decorated display text.
-const validEnvelopeId=(value,max)=>typeof value==='string'&&
- value.trim().length>0&&value===value.trim()&&value.length<=max&&
+const validEnvelopeId=(value,max)=>typeof value==='string'&&value.length<=max&&
+ value.trim().length>0&&value===value.trim()&&
  !INVISIBLE.test(value)&&!UNPAIRED_SURROGATE.test(value)&&
  !value.includes('\u200D');
 const only=(o,keys)=>plain(o)&&Object.keys(o).every(k=>keys.includes(k));
