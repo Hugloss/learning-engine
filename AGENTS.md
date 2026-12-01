@@ -158,3 +158,33 @@ authorization to publish a private question bank, activate unreviewed content,
 enable accounts, deploy protected storage, or declare Ordjakten replaced.
 See the checkpoint in `Hugloss/learning-app/MIGRATION.md` for current
 qualification and archival gates.
+
+
+## HTTP adapter error and header integrity — 1 December 2026
+
+A production integrator still owns authentication, TLS, durable storage and
+the real deployment. Inside the generic server-only HTTP adapter, preserve
+the following fail-closed protocol rules:
+
+- **Safe rate metadata:** expose `Retry-After` and `retryAfterMs` only
+  for canonical HTTP 429 responses, with a finite positive safe-integer
+  retry delay no greater than 24 hours. Never copy a private adapter's
+  arbitrary timing hint into 401, 404, 503 or other statuses.
+- **Error handling must not throw another error.** Read the thrown
+  exception's `code` and `retryAfterMs` from own data descriptors,
+  once each, without invoking accessor-backed or inherited properties.
+  Unknown/error-prone values become the generic service-unavailable
+  response, without raw private messages or stack traces.
+- **No implicit header coercion:** require canonical string Authorization,
+  Content-Type and (when present) Content-Length values; reject arrays,
+  objects, invalid lengths and body/declared-length mismatches before
+  invoking any protected delivery port. Keep the existing streamed request
+  byte limit; it is not replaced by a declared Content-Length alone.
+- The accepted behavior is implemented in
+  [engine PR #134](https://github.com/Hugloss/learning-engine/pull/134),
+  [engine PR #135](https://github.com/Hugloss/learning-engine/pull/135)
+  and [engine PR #136](https://github.com/Hugloss/learning-engine/pull/136),
+  with native HTTP regressions in `tests/http-adapter-v1.test.js`.
+  Focused source-exact isolated checks do **not** substitute for running
+  the native Node HTTP suite or for live reverse-proxy/TLS qualification.
+
