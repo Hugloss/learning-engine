@@ -13,7 +13,7 @@
     const EMOJI_JOINER=/\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier})?\u200D(?=\p{Extended_Pictographic})/gu;
     const safeJoiners=value=>!value.replace(EMOJI_JOINER,'').includes('\u200D');
     const validText=value=>typeof value==='string'&&
-      value.trim().length>0&&value.length<=4000&&!INVISIBLE.test(value)&&safeJoiners(value);
+      value.length<=4000&&value.trim().length>0&&!INVISIBLE.test(value)&&safeJoiners(value);
   if(!Assessment)throw new Error('Learning Assessment v1 must be loaded before sessions');
   // Preserve the actual evaluator evidence, not an arbitrary JSON view.
   // Custom toJSON hooks could replace an approved correct grade with a
