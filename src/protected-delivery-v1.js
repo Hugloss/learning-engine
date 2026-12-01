@@ -56,16 +56,23 @@ function validateLimits(overrides){
 // Reject format controls that can spoof, alias or obscure storage identities.
 const ID_CONTROL=/[\u0000-\u001f\u007f-\u009f\u00ad\u061c\u180e\u200b-\u200f\u2028-\u202e\u2060\u2066-\u2069\ufeff]/u;
 function validateIdentity(value){
-  assert(isObj(value)&&typeof value.tenantId==='string'&&
-    typeof value.subjectId==='string'&&
-    value.tenantId.trim().length>0&&value.tenantId===value.tenantId.trim()&&
-    value.tenantId.length<=128&&
-    value.subjectId.trim().length>0&&value.subjectId===value.subjectId.trim()&&
-    value.subjectId.length<=128&&
-    !ID_CONTROL.test(value.tenantId)&&
-    !ID_CONTROL.test(value.subjectId),'unauthorized');
+  // Read authenticated claims once, before checking or composing storage
+  // keys. A changing adapter getter must not rebind the subject afterward.
+  const captured=isObj(value)?{
+    tenantId:value.tenantId,subjectId:value.subjectId
+  }:null;
+  assert(captured&&typeof captured.tenantId==='string'&&
+    typeof captured.subjectId==='string'&&
+    captured.tenantId.trim().length>0&&
+    captured.tenantId===captured.tenantId.trim()&&
+    captured.tenantId.length<=128&&
+    captured.subjectId.trim().length>0&&
+    captured.subjectId===captured.subjectId.trim()&&
+    captured.subjectId.length<=128&&
+    !ID_CONTROL.test(captured.tenantId)&&
+    !ID_CONTROL.test(captured.subjectId),'unauthorized');
   // Do not persist or expose any other claim from an auth provider.
-  return {tenantId:value.tenantId,subjectId:value.subjectId};
+  return captured;
 }
 function identityKey(identity){
   return identity.tenantId+'\x00'+identity.subjectId;
