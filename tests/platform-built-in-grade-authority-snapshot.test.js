@@ -46,7 +46,7 @@ test('rejects getter-backed single-choice answer keys before reading them',()=>{
  Object.defineProperty(q.assessmentSpec,'correctOptionId',{get(){
   reads++;return 'step-right';
  }});
- assert.throws(()=>registry(q),/Invalid authored grading authority/);
+ assert.throws(()=>registry(q),/Invalid assessment definition snapshot/);
  assert.equal(reads,0);
 });
 
@@ -58,7 +58,7 @@ test('rejects getter-backed ordering and multi-select private keys',()=>{
   Object.defineProperty(q.assessmentSpec,key,{get(){
    reads++;return ['step-right'];
   }});
-  assert.throws(()=>registry(q),/Invalid authored grading authority/);
+  assert.throws(()=>registry(q),/Invalid assessment definition snapshot/);
   assert.equal(reads,0);
  }
 });
@@ -69,7 +69,7 @@ test('rejects getter-backed numeric target before registration',()=>{
  Object.defineProperty(q.assessmentSpec,'expected',{get(){
   reads++;return 42;
  }});
- assert.throws(()=>registry(q),/Invalid authored grading authority/);
+ assert.throws(()=>registry(q),/Invalid assessment definition snapshot/);
  assert.equal(reads,0);
 });
 
