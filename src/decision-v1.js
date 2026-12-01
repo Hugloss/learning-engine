@@ -39,9 +39,8 @@ function copy(input){
     const result=[];
     for(let i=0;i<value.length;i++){
      const slot=Object.getOwnPropertyDescriptor(value,i);
-     if(!slot)return bad();
-     result.push(capture(Object.hasOwn(slot,'value')?
-       slot.value:value[i],depth+1));
+     if(!slot||!Object.hasOwn(slot,'value'))return bad();
+     result.push(capture(slot.value,depth+1));
     }
     return result;
    }
