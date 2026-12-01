@@ -296,3 +296,27 @@ test('rubric checks reject missing physical slots despite forged iterable output
   status:'correct',criteria:sparse
  },{id:'numeric',revision:1}),/Invalid or duplicate rubric result/);
 });
+
+test('authored rubric validation checks physical rows despite injected iterators',()=>{
+ const q={ref:{bankId:'physics',id:'question-one',revision:1},
+  assessmentSpec:{kind:'numeric-exact',expected:42,rubric:{
+   id:'rubric-one',revision:1,criteria:[
+    {id:'criterion-one',description:'Valid',required:true},
+    {id:'criterion-two',description:'',required:true}
+   ]
+  }}};
+ const rows=q.assessmentSpec.rubric.criteria;
+ rows[Symbol.iterator]=function*(){yield rows[0];};
+ assert.throws(()=>Assessment.validateDefinition(q),
+  /Invalid or duplicate rubric criterion/);
+ rows[1]={...rows[0]};
+ assert.throws(()=>Assessment.validateDefinition(q),
+  /Invalid or duplicate rubric criterion/);
+ rows[1]={id:'criterion-two',description:'Valid second',required:false};
+ assert.doesNotThrow(()=>Assessment.validateDefinition(q));
+ const incomplete=[rows[0],,];
+ incomplete[Symbol.iterator]=function*(){yield rows[0];};
+ q.assessmentSpec.rubric.criteria=incomplete;
+ assert.throws(()=>Assessment.validateDefinition(q),
+  /Invalid or duplicate rubric criterion/);
+});
