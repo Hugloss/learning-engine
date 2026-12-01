@@ -1,7 +1,7 @@
 'use strict';
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const {QuestionSession}=require('../index');
+const {QuestionSession,Assessment}=require('../index');
 const original=()=>({bankId:'synthetic',id:'question-one',revision:1});
 function question(){return {
  prompt:'Synthetic question',skillIds:['skill-one'],
@@ -62,4 +62,28 @@ test('detailed assessment receives a detached question locator too',()=>{
  const done=session.finish();
  assert.deepEqual(done.outcomes[0].ref,original());
  assert.deepEqual(done.assessments[0].questionRef,original());
+});
+
+test('a detailed grade cannot change after validation through a private serializer',()=>{
+ const ref=original(),source={
+  ref,responseSpec:{kind:'numeric'},
+  assessmentSpec:{kind:'numeric-exact',expected:42},
+  skillIds:['skill-one'],reviewStatus:'reviewed'
+ };
+ const originalGrade=Assessment.fromEvaluator(source,{status:'correct'},
+  {id:'numeric',revision:1});
+ const substituted=Assessment.fromEvaluator(source,{status:'incorrect'},
+  {id:'numeric',revision:1});
+ Object.defineProperty(originalGrade,'toJSON',{
+  value:()=>substituted,enumerable:false,configurable:true
+ });
+ const registry={present:()=>question(),
+  assessDetailed:()=>originalGrade,assess:()=>({status:'correct'})};
+ const session=QuestionSession.create(registry,{mode:'train',refs:[ref]});
+ assert.throws(()=>session.answer(42),/Invalid assessment evidence snapshot/);
+ assert.equal(session.snapshot().answered,0);
+ delete originalGrade.toJSON;
+ const retry=session.answer(42);
+ assert.equal(retry.feedback.status,'correct');
+ assert.equal(session.finish().correct,1);
 });
