@@ -147,7 +147,20 @@ function validStoredPlan(session){
   // The cursor and the stored current step must tell the same story.
   // Otherwise an absent or forged current question can skip an item and
   // strand the learner with an unanswerable protected session.
-  const current=session.current;
+  const supplied=session.current;
+  let current=supplied;
+  if(supplied!==null&&supplied!==undefined){
+    if(!isObj(supplied))return false;
+    const keys=Object.keys(supplied);
+    if(keys.length>32)return false;
+    current={};
+    for(const key of keys){
+      if(['__proto__','constructor','prototype'].includes(key))return false;
+      const slot=Object.getOwnPropertyDescriptor(supplied,key);
+      if(!slot||!Object.hasOwn(slot,'value'))return false;
+      current[key]=slot.value;
+    }
+  }
   if(current===null||current===undefined){
     if(session.phase==='active'&&session.issued!==0||
        session.issued!==session.answered)return false;
@@ -182,6 +195,7 @@ function validStoredPlan(session){
   // Commit only after the whole stored-session contract passes.
   session.refs=capturedRefs;
   session.counts=capturedCounts;
+  if(current!==null&&current!==undefined)session.current=current;
   return true;
 }
 function cleanState(state,now){
