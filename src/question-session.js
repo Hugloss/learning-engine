@@ -52,9 +52,8 @@
           if(['__proto__','constructor','prototype'].includes(key))
             return bad();
           const field=Object.getOwnPropertyDescriptor(value,key);
-          if(!field)return bad();
-          const raw=Object.hasOwn(field,'value')?field.value:value[key];
-          if(raw!==undefined)result[key]=capture(raw,depth+1);
+          if(!field||!Object.hasOwn(field,'value'))return bad();
+          if(field.value!==undefined)result[key]=capture(field.value,depth+1);
         }
         return result;
       }finally{seen.delete(value);}
