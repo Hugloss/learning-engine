@@ -102,9 +102,10 @@
   // Reject invisible direction controls and delimiter spoofing without changing
   // historical visible punctuation such as s:1 and valid Swedish letters.
   const EVIDENCE_ID_CONTROL=/[\u0000-\u001f\u007f-\u009f\u00ad\u061c\u180e\u200b-\u200f\u2028-\u202e\u2060\u2066-\u2069\ufeff]/u;
-  const validEvidenceKey=value=>typeof value==='string'&&
-   value.trim().length>0&&value===value.trim()&&value.length<=160&&
-  !EVIDENCE_ID_CONTROL.test(value);
+  const UNPAIRED_SURROGATE=/[\uD800-\uDFFF]/u;
+  const validEvidenceKey=value=>typeof value==='string'&&value.length<=160&&
+   value.trim().length>0&&value===value.trim()&&
+   !EVIDENCE_ID_CONTROL.test(value)&&!UNPAIRED_SURROGATE.test(value);
 
   function denseArray(value){
     if(!Array.isArray(value))return false;
