@@ -11,7 +11,9 @@
   const INVISIBLE=/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u00ad\u061c\u180e\u200b-\u200c\u200e-\u200f\u2028-\u202e\u2060\u2066-\u2069\ufeff]/u;
     // Only emoji sequences may use the zero-width joiner; invisible word joins are unsafe.
     const EMOJI_JOINER=/\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier})?\u200D(?=\p{Extended_Pictographic})/gu;
-  // Reject malformed UTF-16 without rejecting valid paired emoji.\n  const UNPAIRED_SURROGATE=/[\\uD800-\\uDFFF]/u;\n    const safeJoiners=value=>!value.replace(EMOJI_JOINER,'').includes('\u200D');
+  // Reject malformed UTF-16 without rejecting valid paired emoji.
+  const UNPAIRED_SURROGATE=/[\uD800-\uDFFF]/u;
+    const safeJoiners=value=>!value.replace(EMOJI_JOINER,'').includes('\u200D');
     const validText=value=>typeof value==='string'&&
       value.length<=4000&&value.trim().length>0&&!INVISIBLE.test(value)&&!UNPAIRED_SURROGATE.test(value)&&safeJoiners(value);
   if(!Assessment)throw new Error('Learning Assessment v1 must be loaded before sessions');
