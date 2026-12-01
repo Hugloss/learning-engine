@@ -764,3 +764,21 @@ test('unrelated presentation getters are never enumerated by question projection
  assert.equal(reads,0);
  assert.equal(JSON.stringify(result).includes('unusedMetadata'),false);
 });
+
+test('protected media projection ignores unrelated media source getters',async()=>{
+ const f=fixture(),original=f.bank.present;
+ let reads=0;
+ const source={id:'asset-internal',type:'image',
+  url:'/api/learning/media/'+'A'.repeat(40),alt:'Illustration'};
+ Object.defineProperty(source,'unusedMetadata',{enumerable:true,get(){
+  reads++;throw Error('unused field accessed');
+ }});
+ f.bank.present=async args=>({...await original(args),media:[source]});
+ const started=await f.create(1);
+ const result=await f.issue(started.sessionId);
+ assert.equal(result.status,'question');
+ assert.equal(result.question.media[0].id,'image-1');
+ assert.equal(result.question.media[0].alt,'Illustration');
+ assert.equal(reads,0);
+ assert.equal(JSON.stringify(result).includes('unusedMetadata'),false);
+});
