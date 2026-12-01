@@ -239,10 +239,22 @@
     const evaluators=new Map([['single-choice',choiceEvaluator()],['numeric',numericEvaluator()],
       ['ordering',orderingEvaluator()],['multi-select',multiSelectEvaluator()]]);
     function registerEvaluator(kind,evaluator){
-      assert(validId(kind)&&obj(evaluator)&&typeof evaluator.validate==='function'&&
-        typeof evaluator.grade==='function','Invalid evaluator');
+      // A registered grading implementation is part of the assessment
+      // authority. Pin the functions and provenance once; later adapter
+      // mutation must not silently replace the authorized grader.
+      const validate=obj(evaluator)?evaluator.validate:null;
+      const grade=obj(evaluator)?evaluator.grade:null;
+      const id=obj(evaluator)?evaluator.id:undefined;
+      const revision=obj(evaluator)?evaluator.revision:undefined;
+      const supportsRubric=obj(evaluator)?evaluator.supportsRubric:undefined;
+      assert(validId(kind)&&obj(evaluator)&&typeof validate==='function'&&
+        typeof grade==='function','Invalid evaluator');
       assert(!evaluators.has(kind),'Evaluator already registered: '+kind);
-      evaluators.set(kind,evaluator);
+      evaluators.set(kind,Object.freeze({
+        id,revision,supportsRubric,
+        validate(...args){return Reflect.apply(validate,evaluator,args)},
+        grade(...args){return Reflect.apply(grade,evaluator,args)}
+      }));
     }
     function canonicalRef(ref){
       // A reference is a locator, never an arbitrary container for private
