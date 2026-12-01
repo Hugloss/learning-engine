@@ -330,3 +330,41 @@ test('changing response-kind getters cannot erase authorized answer choices',()=
  ]);
  assert.deepEqual([kindReads,optionsReads],[1,1]);
 });
+
+test('direct envelope validation cannot use toJSON to hide disallowed fields',()=>{
+ const normal=Public.toPublicQuestion(source(),{sessionId:'session-one'});
+ const publicBad={...normal,correctOptionId:'secret-canonical'};
+ publicBad.toJSON=function(){
+  const {toJSON,correctOptionId,...approved}=this;return approved;
+ };
+ assert.throws(()=>Public.validatePublicQuestion(publicBad),
+  /Invalid public question envelope/);
+ const protectedSource=source();
+ protectedSource.responseSpec.options=[
+  {id:'choice-'+'a'.repeat(32),label:'First'},
+  {id:'choice-'+'b'.repeat(32),label:'Second'}
+ ];
+ const packet=Public.toProtectedQuestion(protectedSource,{sessionId:'session-one'});
+ const protectedBad={...packet,correctOptionId:'secret-canonical'};
+ protectedBad.toJSON=function(){
+  const {toJSON,correctOptionId,...approved}=this;return approved;
+ };
+ assert.throws(()=>Public.validateProtectedQuestion(protectedBad),
+  /Invalid protected question envelope/);
+ assert.equal(Public.validateProtectedQuestion(packet).responseSpec.kind,
+  'single-choice');
+});
+test('nested response serializers and accessor-backed arrays cannot hide unsafe options',()=>{
+ const q=Public.toPublicQuestion(source(),{sessionId:'session-one'});
+ const hidden={...q,responseSpec:{...q.responseSpec,correctOptionId:'secret'}};
+ hidden.responseSpec.toJSON=function(){
+  const {toJSON,correctOptionId,...approved}=this;return approved;
+ };
+ assert.throws(()=>Public.validatePublicQuestion(hidden),
+  /Invalid public question envelope/);
+ const accessor={...q,responseSpec:{...q.responseSpec}};
+ Object.defineProperty(accessor.responseSpec,'kind',{enumerable:true,
+  get(){throw Error('must not evaluate unreviewed getter');}});
+ assert.throws(()=>Public.validatePublicQuestion(accessor),
+  /Invalid public question envelope/);
+});
