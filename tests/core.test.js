@@ -412,3 +412,22 @@ test('assessment validators reject changing getter-backed question references',(
  assert.equal(reads,0);
  assert.doesNotThrow(()=>Assessment.validateResult(grade));
 });
+
+test('changing grader status and reason getters cannot rewrite assessment evidence',()=>{
+ const q={ref:{bankId:'physics',id:'question-real',revision:1},
+  responseSpec:{kind:'numeric'},assessmentSpec:{kind:'numeric-exact',expected:42},
+  skillIds:['reading'],reviewStatus:'reviewed'};
+ let statusReads=0,reasonReads=0;
+ const raw={
+  get status(){statusReads++;return statusReads===1?'correct':'incorrect';},
+  get reason(){reasonReads++;return reasonReads===1?'First reason':'Changed reason';}
+ };
+ const result=Assessment.fromEvaluator(q,raw,{id:'numeric',revision:1});
+ assert.equal(result.status,'correct');
+ assert.equal(result.outcome,'completed');
+ assert.equal(result.evaluation.level,'correct');
+ assert.equal(result.evaluation.reason,'First reason');
+ assert.deepEqual([statusReads,reasonReads],[1,1]);
+ assert.equal(Assessment.fromEvaluator(q,{status:'incorrect'},
+  {id:'numeric',revision:1}).status,'incorrect');
+});
