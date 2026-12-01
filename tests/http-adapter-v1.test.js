@@ -229,3 +229,50 @@ test('HTTP error serialization never executes injected error getters',async()=>{
   await new Promise(resolve=>server.close(resolve));
  }
 });
+
+test('HTTP rejects ambiguous header coercion and mismatched body lengths',async()=>{
+ let calls=0;
+ const fake={
+  async createSession(){calls++;return {status:'started'};},
+  async nextQuestion(){calls++;return {}},
+  async submitAnswer(){calls++;return {}},
+  async summary(){calls++;return {}}
+ };
+ const handler=HttpAdapter.createHttpHandler(fake);
+ const body=Buffer.from('{"bankId":"physics","requestedCount":1}');
+ async function probe(headers,method='POST',chunks=[body]){
+  const req={method,url:'/v1/learning/sessions',headers,
+   async *[Symbol.asyncIterator](){for(const chunk of chunks)yield chunk;}};
+  let status,headersSent,payload;
+  await handler(req,{
+   writeHead(code,received){status=code;headersSent=received;},
+   end(text){payload=JSON.parse(text);}
+  });
+  return {status,payload,headers:headersSent};
+ }
+ const token='Bearer alice-synthetic-test-token';
+ const base={authorization:token,'content-type':'application/json'};
+ const object={toString(){throw Error('must not coerce header');}};
+ for(const [headers,status,error] of [
+  [{...base,authorization:[token]},401,'unauthorized'],
+  [{...base,authorization:object},401,'unauthorized'],
+  [{...base,'content-type':['application/json']},415,'invalid_content_type'],
+  [{...base,'content-type':object},415,'invalid_content_type'],
+  [{...base,'content-length':['39']},400,'invalid_content_length'],
+  [{...base,'content-length':'invalid'},400,'invalid_content_length'],
+  [{...base,'content-length':String(body.length-1)},400,
+   'invalid_content_length'],
+  [{...base,'content-length':String(body.length+1)},400,
+   'invalid_content_length']
+ ]){
+  const found=await probe(headers);
+  assert.equal(found.status,status);
+  assert.equal(found.payload.error,error);
+  assert.equal(found.headers['Content-Type'],'application/json; charset=utf-8');
+ }
+ assert.equal(calls,0,'malformed headers reached the private delivery port');
+ const good=await probe({...base,'content-length':String(body.length)});
+ assert.equal(good.status,200);
+ assert.equal(good.payload.status,'started');
+ assert.equal(calls,1);
+});
