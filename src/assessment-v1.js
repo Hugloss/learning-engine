@@ -20,10 +20,19 @@
   // proprietary fields through detailed evaluator or evidence ports.
   const onlyKeys=(row,allowed)=>object(row)&&
     Object.keys(row).every(key=>allowed.includes(key));
-  const validRef=ref=>object(ref)&&Object.keys(ref).length===3&&
-    Object.hasOwn(ref,'bankId')&&Object.hasOwn(ref,'id')&&
-    Object.hasOwn(ref,'revision')&&validId(ref.bankId)&&validId(ref.id)&&
-    Number.isSafeInteger(ref.revision)&&ref.revision>=1;
+  function validRef(ref){
+    if(!object(ref)||Object.keys(ref).length!==3)return false;
+    const captured={};
+    // A caller can pass a changing getter as an apparently valid question
+    // or assessment identity. Require exactly three physical data fields.
+    for(const field of ['bankId','id','revision']){
+      const descriptor=Object.getOwnPropertyDescriptor(ref,field);
+      if(!descriptor||!Object.hasOwn(descriptor,'value'))return false;
+      captured[field]=descriptor.value;
+    }
+    return validId(captured.bankId)&&validId(captured.id)&&
+      Number.isSafeInteger(captured.revision)&&captured.revision>=1;
+  }
   // A question reference is a canonical own-data identity. A getter on
   // question.ref or its fields must not switch provenance after validation.
   function snapshotQuestionRef(question){

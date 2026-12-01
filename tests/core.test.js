@@ -388,3 +388,27 @@ test('assessment evidence uses physical skill IDs, not an injected iterator',()=
  assert.throws(()=>Assessment.fromEvaluator(q,{status:'correct'},
   {id:'numeric',revision:1}),/Invalid assessment skill evidence/);
 });
+
+test('assessment validators reject changing getter-backed question references',()=>{
+ const q={ref:{bankId:'physics',id:'q-ref',revision:1},
+  responseSpec:{kind:'numeric'},assessmentSpec:{kind:'numeric-exact',expected:42},
+  skillIds:['arithmetic'],reviewStatus:'reviewed'};
+ const grade=Assessment.fromEvaluator(q,{status:'correct'},
+  {id:'numeric',revision:1});
+ let reads=0;
+ const dynamic={...grade.questionRef};
+ Object.defineProperty(dynamic,'id',{enumerable:true,get(){
+  reads++;return 'q-ref';
+ }});
+ assert.throws(()=>Assessment.validateResult({...grade,questionRef:dynamic}),
+  /Invalid assessment result reference/);
+ assert.equal(reads,0);
+ const gradePolicy={...grade.assessmentRef};
+ Object.defineProperty(gradePolicy,'revision',{enumerable:true,get(){
+  reads++;return 1;
+ }});
+ assert.throws(()=>Assessment.validateResult({...grade,assessmentRef:gradePolicy}),
+  /Incomplete assessment provenance/);
+ assert.equal(reads,0);
+ assert.doesNotThrow(()=>Assessment.validateResult(grade));
+});
