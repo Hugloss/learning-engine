@@ -276,3 +276,24 @@ test('HTTP rejects ambiguous header coercion and mismatched body lengths',async(
  assert.equal(good.payload.status,'started');
  assert.equal(calls,1);
 });
+
+test('protected HTTP rejects duplicate and overflowing JSON before dispatch',async()=>{
+ await withServer(async({call})=>{
+  for(const body of [
+   '{"bankId":"physics","bankId":"private","requestedCount":1}',
+   '{"bankId":"physics","\\u0062ankId":"private","requestedCount":1}',
+   '{"bankId":"physics","requestedCount":1,"nested":{"a":1,"a":2}}',
+   '{"bankId":"physics","requestedCount":1e999}',
+   '{"bankId":"physics","requestedCount":1,"extra":[-1e999]}'
+  ]){
+   const response=await call('/v1/learning/sessions',{
+    method:'POST',body});
+   assert.equal(response.status,400,body);
+   assert.deepEqual(await response.json(),{error:'invalid_json'});
+  }
+  const ordinary=await call('/v1/learning/sessions',{
+   method:'POST',body:'{"bankId":"physics","requestedCount":1}'});
+  assert.equal(ordinary.status,200);
+  assert.equal((await ordinary.json()).progress.requested,1);
+ });
+});
