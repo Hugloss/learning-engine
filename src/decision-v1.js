@@ -19,7 +19,49 @@ const TOKEN=/^[a-z][a-z0-9-]{1,95}$/;
 const isObject=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const isToken=x=>typeof x==='string'&&TOKEN.test(x);
 const assert=(condition,message)=>{if(!condition)throw new Error(message);};
-const copy=x=>JSON.parse(JSON.stringify(x));
+// External evidence and private policy decisions must be checked as actually
+// provided. Custom toJSON hooks could promote draft attempts or substitute a
+// different, valid-looking policy decision before validation.
+function copy(input){
+ const bad=()=>{throw new Error('Invalid learning data snapshot')};
+ const seen=new WeakSet();
+ let remaining=300000;
+ function capture(value,depth){
+  if(value===null||typeof value==='string'||typeof value==='boolean')
+   return value;
+  if(typeof value==='number'&&Number.isFinite(value))return value;
+  if(!value||typeof value!=='object'||depth>12||remaining--<=0||
+     seen.has(value)||Object.hasOwn(value,'toJSON'))return bad();
+  seen.add(value);
+  try{
+   if(Array.isArray(value)){
+    if(value.length>20000)return bad();
+    const result=[];
+    for(let i=0;i<value.length;i++){
+     const slot=Object.getOwnPropertyDescriptor(value,i);
+     if(!slot)return bad();
+     result.push(capture(Object.hasOwn(slot,'value')?
+       slot.value:value[i],depth+1));
+    }
+    return result;
+   }
+   const prototype=Object.getPrototypeOf(value);
+   if(prototype!==Object.prototype&&prototype!==null)return bad();
+   const keys=Object.keys(value);
+   if(keys.length>64)return bad();
+   const result={};
+   for(const key of keys){
+    if(['__proto__','constructor','prototype'].includes(key))return bad();
+    const slot=Object.getOwnPropertyDescriptor(value,key);
+    if(!slot)return bad();
+    const raw=Object.hasOwn(slot,'value')?slot.value:value[key];
+    if(raw!==undefined)result[key]=capture(raw,depth+1);
+   }
+   return result;
+  }finally{seen.delete(value);}
+ }
+ return capture(input,0);
+}
 const onlyKeys=(o,keys)=>isObject(o)&&Object.keys(o).every(k=>keys.includes(k));
 const counters=keys=>Object.fromEntries(keys.map(k=>[k,0]));
 
