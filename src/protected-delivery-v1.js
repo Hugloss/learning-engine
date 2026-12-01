@@ -103,7 +103,9 @@ function validIssuedIds(values,pattern,maxItems){
     return false;
   const seen=new Set();
   for(let index=0;index<values.length;index++){
-    const id=values[index];
+    const slot=Object.getOwnPropertyDescriptor(values,index);
+    if(!slot||!Object.hasOwn(slot,'value'))return false;
+    const id=slot.value;
     if(typeof id!=='string'||!pattern.test(id)||seen.has(id))
       return false;
     seen.add(id);
@@ -192,7 +194,11 @@ function cleanState(state,now){
   // iterators are not authorization or quota authorities.
   function capture(items){
     const rows=[];
-    for(let index=0;index<items.length;index++)rows.push(items[index]);
+    for(let index=0;index<items.length;index++){
+      const slot=Object.getOwnPropertyDescriptor(items,index);
+      assert(slot&&Object.hasOwn(slot,'value'),'storage_unavailable');
+      rows.push(slot.value);
+    }
     return rows;
   }
   const starts=capture(state.starts),reveals=capture(state.reveals);
