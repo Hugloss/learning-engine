@@ -137,8 +137,19 @@ function createHttpHandler(delivery,{allowedOrigin=null,maxBodyBytes=4096}={}){
       response(res,200,result);
     }catch(err){
       const codes=['payload_too_large','invalid_content_type','invalid_json'];
-      const code=typeof err?.code==='string'&&(codes.includes(err.code)||
-        Object.hasOwn(CODE_STATUS,err.code))?err.code:'service_unavailable';
+      // Error adapters can carry changing or throwing accessors. Inspect
+      // physical data descriptors once, never call a getter while handling
+      // an exception; a second exception could prevent any HTTP reply.
+      const errorField=name=>{
+        try{
+          const field=err&&typeof err==='object'?
+            Object.getOwnPropertyDescriptor(err,name):null;
+          return field&&Object.hasOwn(field,'value')?field.value:undefined;
+        }catch(_){return undefined}
+      };
+      const rawCode=errorField('code');
+      const code=typeof rawCode==='string'&&(codes.includes(rawCode)||
+        Object.hasOwn(CODE_STATUS,rawCode))?rawCode:'service_unavailable';
       const status=code==='payload_too_large'?413:
         code==='invalid_content_type'?415:code==='invalid_json'?400:
         CODE_STATUS[code]||503;
@@ -146,10 +157,11 @@ function createHttpHandler(delivery,{allowedOrigin=null,maxBodyBytes=4096}={}){
       // A private adapter error may carry arbitrary retry metadata.
       // Only a bounded, integer 429 delay belongs in a client response.
       // Other statuses must not disclose backend timing or emit Retry-After.
+      const rawRetryAfter=errorField('retryAfterMs');
       const retryAfterMs=status===429&&
-        Number.isSafeInteger(err?.retryAfterMs)&&
-        err.retryAfterMs>0&&err.retryAfterMs<=86400000?
-        err.retryAfterMs:0;
+        Number.isSafeInteger(rawRetryAfter)&&
+        rawRetryAfter>0&&rawRetryAfter<=86400000?
+        rawRetryAfter:0;
       response(res,status,{error:code,...(retryAfterMs?{retryAfterMs}:{})},
         retryAfterMs);
     }
