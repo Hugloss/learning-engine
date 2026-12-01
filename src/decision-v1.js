@@ -22,7 +22,7 @@ const assert=(condition,message)=>{if(!condition)throw new Error(message);};
 // External evidence and private policy decisions must be checked as actually
 // provided. Custom toJSON hooks could promote draft attempts or substitute a
 // different, valid-looking policy decision before validation.
-function copy(input){
+function copy(input,{dataOnly=false}={}){
  const bad=()=>{throw new Error('Invalid learning data snapshot')};
  const seen=new WeakSet();
  let remaining=300000;
@@ -52,7 +52,7 @@ function copy(input){
    for(const key of keys){
     if(['__proto__','constructor','prototype'].includes(key))return bad();
     const slot=Object.getOwnPropertyDescriptor(value,key);
-    if(!slot)return bad();
+    if(!slot||dataOnly&&!Object.hasOwn(slot,'value'))return bad();
     const raw=Object.hasOwn(slot,'value')?slot.value:value[key];
     if(raw!==undefined)result[key]=capture(raw,depth+1);
    }
@@ -148,7 +148,7 @@ function evidenceView({entries,focus}){
  try{focus=copy(focus)}catch(_){throw Error('Invalid learning focus')}
  validateFocus(focus);
  assert(Array.isArray(entries)&&entries.length<=20000,'Invalid evidence population');
- try{entries=copy(entries)}catch(_){throw Error('Invalid learning evidence')}
+ try{entries=copy(entries,{dataOnly:true})}catch(_){throw Error('Invalid learning evidence')}
  assert(denseArray(entries,20000),'Invalid evidence population');
  const seen=new Set(),qualified=new Set(),successes=new Set(),days=new Set(),
   independentInstances=new Set(),seenInstances=new Set();
