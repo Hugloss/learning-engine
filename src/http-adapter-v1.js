@@ -43,6 +43,52 @@ function allowedFields(object,names){
   return object!==null&&typeof object==='object'&&!Array.isArray(object)&&
     Object.keys(object).every(name=>names.includes(name));
 }
+// JSON.parse keeps only the last duplicate object key. Reject ambiguous
+// source packets before accepting any authority-bearing request fields.
+function hasDuplicateJsonKeys(source){
+ const stack=[];
+ for(let index=0;index<source.length;index++){
+  const char=source[index];
+  if(char==='"'){
+   const begin=index;
+   let escaped=false;
+   for(index++;index<source.length;index++){
+    if(escaped){escaped=false;continue;}
+    if(source[index]==='\\'){escaped=true;continue;}
+    if(source[index]==='"')break;
+   }
+   const frame=stack[stack.length-1];
+   if(frame?.kind==='object'&&frame.expectKey){
+    const key=JSON.parse(source.slice(begin,index+1));
+    if(frame.keys.has(key))return true;
+    frame.keys.add(key);
+    frame.expectKey=false;
+   }
+  }else if(char==='{'){
+   stack.push({kind:'object',keys:new Set(),expectKey:true});
+  }else if(char==='['){
+   stack.push({kind:'array'});
+  }else if(char==='}'||char===']'){
+   stack.pop();
+  }else if(char===','){
+   const frame=stack[stack.length-1];
+   if(frame?.kind==='object')frame.expectKey=true;
+  }
+ }
+ return false;
+}
+function hasNonfiniteJsonNumbers(value){
+ // JSON.parse accepts 1e999 as Infinity. Nothing outside JSON's finite
+ // numeric domain can be an authorized count, answer or metadata value.
+ const pending=[value];
+ while(pending.length){
+  const item=pending.pop();
+  if(typeof item==='number'&&!Number.isFinite(item))return true;
+  if(item&&typeof item==='object')
+   for(const child of Object.values(item))pending.push(child);
+ }
+ return false;
+}
 async function jsonBody(req,maxBytes,{allowEmpty=false}={}){
   const length=req.headers['content-length'];
   // Node's native headers are single strings. Reject array/coercible or
@@ -69,7 +115,9 @@ async function jsonBody(req,maxBytes,{allowEmpty=false}={}){
   try{
     const utf8=new TextDecoder('utf-8',{fatal:true})
       .decode(Buffer.concat(parts));
+    if(hasDuplicateJsonKeys(utf8))throw bodyError('invalid_json');
     parsed=JSON.parse(utf8);
+    if(hasNonfiniteJsonNumbers(parsed))throw bodyError('invalid_json');
   }catch(_){throw bodyError('invalid_json')}
   // Operation-specific schemas validate every allowed key after parsing.
   if(parsed===null||typeof parsed!=='object'||Array.isArray(parsed))
