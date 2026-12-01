@@ -45,8 +45,13 @@ function allowedFields(object,names){
 }
 async function jsonBody(req,maxBytes,{allowEmpty=false}={}){
   const length=req.headers['content-length'];
-  if(length!==undefined&&/^\d+$/.test(length)&&Number(length)>maxBytes)
-    throw bodyError('payload_too_large');
+  // Node's native headers are single strings. Reject array/coercible or
+  // malformed lengths rather than trusting implicit RegExp conversion.
+  if(length!==undefined){
+    if(typeof length!=='string'||!/^\d+$/.test(length))
+      throw bodyError('invalid_content_length');
+    if(Number(length)>maxBytes)throw bodyError('payload_too_large');
+  }
   const parts=[];
   let size=0;
   for await(const chunk of req){
@@ -54,9 +59,11 @@ async function jsonBody(req,maxBytes,{allowEmpty=false}={}){
     if(size>maxBytes)throw bodyError('payload_too_large');
     parts.push(chunk);
   }
+  if(length!==undefined&&size!==Number(length))
+    throw bodyError('invalid_content_length');
   if(size===0&&allowEmpty)return {};
-  const contentType=req.headers['content-type']||'';
-  if(!/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(contentType))
+  const contentType=req.headers['content-type'];
+  if(typeof contentType!=='string'||!/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(contentType))
     throw bodyError('invalid_content_type');
   let parsed;
   try{
@@ -107,7 +114,9 @@ function createHttpHandler(delivery,{allowedOrigin=null,maxBodyBytes=4096}={}){
         response(res,405,{error:'method_not_allowed'});
         return;
       }
-      const token=TOKEN_RE.exec(req.headers.authorization||'');
+      const authorization=req.headers.authorization;
+      const token=typeof authorization==='string'?
+        TOKEN_RE.exec(authorization):null;
       if(!token){response(res,401,{error:'unauthorized'});return;}
       // Authentication is performed by the delivery service's injected,
       // trusted auth callback for EACH request. Never trust caller user IDs.
@@ -136,7 +145,8 @@ function createHttpHandler(delivery,{allowedOrigin=null,maxBodyBytes=4096}={}){
       }
       response(res,200,result);
     }catch(err){
-      const codes=['payload_too_large','invalid_content_type','invalid_json'];
+      const codes=['payload_too_large','invalid_content_type',
+        'invalid_content_length','invalid_json'];
       // Error adapters can carry changing or throwing accessors. Inspect
       // physical data descriptors once, never call a getter while handling
       // an exception; a second exception could prevent any HTTP reply.
@@ -151,7 +161,8 @@ function createHttpHandler(delivery,{allowedOrigin=null,maxBodyBytes=4096}={}){
       const code=typeof rawCode==='string'&&(codes.includes(rawCode)||
         Object.hasOwn(CODE_STATUS,rawCode))?rawCode:'service_unavailable';
       const status=code==='payload_too_large'?413:
-        code==='invalid_content_type'?415:code==='invalid_json'?400:
+        code==='invalid_content_type'?415:
+        ['invalid_json','invalid_content_length'].includes(code)?400:
         CODE_STATUS[code]||503;
       // No error stack, private grading reason, author name or raw answer.
       // A private adapter error may carry arbitrary retry metadata.
