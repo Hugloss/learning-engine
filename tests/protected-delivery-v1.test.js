@@ -724,3 +724,25 @@ test('changing private plan getters cannot switch the requested bank or question
  assert.deepEqual([bankReads,idReads],[1,1]);
  assert.equal(JSON.stringify(result).includes('clinical'),false);
 });
+
+test('changing authenticated principal getter cannot rebind the storage account',async()=>{
+ const store=Delivery.createInMemoryStore();
+ const transact=store.transact;
+ let recordedKey=null;
+ store.transact=async(key,fn)=>{recordedKey=key;return transact(key,fn)};
+ let reads=0;
+ const claimed={subjectId:'child',get tenantId(){
+  reads++;return reads===1?'school':'private-tenant';
+ }};
+ const gate=Delivery.createProtectedDelivery({
+  authenticate:async()=>claimed,
+  bank:{plan:async()=>[{bankId:'physics',id:'question-one',revision:1}],
+   present:async()=>({prompt:'Question?',responseSpec:{kind:'numeric'}}),
+   grade:async()=>({status:'correct'})},
+  store,allowInMemoryForTests:true,now:()=>1000000
+ });
+ const session=await gate.createSession({context:{},bankId:'physics',requestedCount:1});
+ assert.equal(session.status,'started');
+ assert.equal(recordedKey,'school\x00child');
+ assert.equal(reads,1);
+});
