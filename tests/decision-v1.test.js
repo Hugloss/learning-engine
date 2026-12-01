@@ -473,3 +473,25 @@ test('policy decisions cannot serialize unauthorized targets as approved ones',(
  const plain={...original,target:{bankId:'physics',id:'authorized',revision:1}};
  assert.equal(D.validateDecision(plain,expected).target.id,'authorized');
 });
+
+test('direct policy validation cannot widen physically admitted banks',()=>{
+ const expected={snapshotId:'scope-one',focus,
+  policyRef:{id:'private-policy',revision:4},
+  allowedBankIds:['physics']};
+ expected.allowedBankIds.includes=()=>true;
+ expected.allowedBankIds[Symbol.iterator]=function*(){yield 'medicine';};
+ const row={schemaVersion:D.DECISION_VERSION,
+  policyRef:{id:'private-policy',revision:4},
+  snapshotId:'scope-one',focus,action:'practice_similar',
+  reasonCode:'needs_reinforcement',
+  target:{bankId:'medicine',id:'unlisted',revision:1}};
+ assert.throws(()=>D.validateDecision(row,expected),
+  /Decision selected a question outside admitted banks/);
+ expected.allowedBankIds=['physics','medicine'];
+ assert.equal(D.validateDecision(row,expected).target.bankId,'medicine');
+ const duplicated=['physics','physics'];
+ duplicated.includes=()=>true;
+ expected.allowedBankIds=duplicated;
+ assert.throws(()=>D.validateDecision(row,expected),
+  /Invalid decision authority scope/);
+});
