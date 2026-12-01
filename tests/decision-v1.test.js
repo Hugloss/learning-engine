@@ -400,10 +400,9 @@ test('decision evidence snapshots cannot acquire reviewed status after validatio
  let reads=0;
  Object.defineProperty(row,'reviewStatus',{enumerable:true,
   get:()=>++reads<=2?'draft':'reviewed'});
- const view=D.evidenceView({entries:[row],focus});
- assert.equal(view.qualifiedIndependentAttempts,0);
- assert.equal(view.unreviewedObservations,1);
- assert.equal(view.observedAttempts,1);
+ assert.throws(()=>D.evidenceView({entries:[row],focus}),
+  /Invalid learning evidence/);
+ assert.equal(reads,0,'dynamic review-status getter must not run');
 });
 test('decision evidence captures focus before reading external source getters',()=>{
  const changed={bankId:'physics'};
