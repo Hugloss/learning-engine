@@ -290,8 +290,9 @@ function createCoordinator(policyPort=null){
     'Invalid allowed-bank scope');
    const count=allowedBankIds.length;
    for(let index=0;index<count;index++){
-    assert(Object.hasOwn(allowedBankIds,index),'Invalid allowed-bank scope');
-    banks.push(allowedBankIds[index]);
+    const slot=Object.getOwnPropertyDescriptor(allowedBankIds,index);
+    assert(slot&&Object.hasOwn(slot,'value'),'Invalid allowed-bank scope');
+    banks.push(slot.value);
    }
   }
   assert(denseArray(banks,20)&&banks.length>0&&
