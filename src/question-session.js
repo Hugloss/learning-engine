@@ -38,9 +38,8 @@
           const rows=[];
           for(let index=0;index<value.length;index++){
             const item=Object.getOwnPropertyDescriptor(value,index);
-            if(!item)return bad();
-            rows.push(capture(Object.hasOwn(item,'value')?
-              item.value:value[index],depth+1));
+            if(!item||!Object.hasOwn(item,'value'))return bad();
+            rows.push(capture(item.value,depth+1));
           }
           return rows;
         }
