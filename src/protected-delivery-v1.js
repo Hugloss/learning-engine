@@ -249,10 +249,15 @@ function elapsedGate(state,now,settings){
     throw reject('daily_quota',state.reveals[0]+DAY-now);
 }
 function validateRef(ref,bankId){
-  assert(isObj(ref)&&validToken(ref.bankId)&&validToken(ref.id)&&
-    Number.isSafeInteger(ref.revision)&&ref.revision>=1&&
-    ref.bankId===bankId,'invalid_private_plan');
-  return {bankId:ref.bankId,id:ref.id,revision:ref.revision};
+  // Read each authority-bearing field once. A private planner must not
+  // switch to another bank or question after the initial scope check.
+  const captured=isObj(ref)?{
+    bankId:ref.bankId,id:ref.id,revision:ref.revision
+  }:null;
+  assert(captured&&validToken(captured.bankId)&&validToken(captured.id)&&
+    Number.isSafeInteger(captured.revision)&&captured.revision>=1&&
+    captured.bankId===bankId,'invalid_private_plan');
+  return captured;
 }
 function validatePlan(rows,count,bankId){
   assert(denseArray(rows)&&rows.length===count,'invalid_private_plan');
