@@ -746,3 +746,21 @@ test('changing authenticated principal getter cannot rebind the storage account'
  assert.equal(recordedKey,'school\x00child');
  assert.equal(reads,1);
 });
+
+test('unrelated presentation getters are never enumerated by question projection',async()=>{
+ const f=fixture(),original=f.bank.present;
+ let reads=0;
+ f.bank.present=async args=>{
+  const presentation=await original(args);
+  Object.defineProperty(presentation,'unusedMetadata',{
+   enumerable:true,get(){reads++;throw Error('unused field accessed');}
+  });
+  return presentation;
+ };
+ const started=await f.create(1);
+ const result=await f.issue(started.sessionId);
+ assert.equal(result.status,'question');
+ assert.equal(result.question.prompt,'Select the best matching answer.');
+ assert.equal(reads,0);
+ assert.equal(JSON.stringify(result).includes('unusedMetadata'),false);
+});
