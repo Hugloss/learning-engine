@@ -187,6 +187,12 @@
     }
     return criteria;
   }
+  function validEvidenceSkills(value){
+    if(!denseArray(value)||value.length===0||value.length>64)return false;
+    for(let index=0;index<value.length;index++)
+      if(!validId(value[index]))return false;
+    return true;
+  }
   function validateResult(result){
     assert(onlyKeys(result,['schemaVersion','status','outcome','questionRef',
       'assessmentRef','rubricRef','evaluator','evaluation','evidence'])&&
@@ -199,13 +205,20 @@
     assert(result.evaluation.level===checkedLevel,
       'Missing or inconsistent assessment grade field');
     const criteria=result.evaluation.criteria;
-    assert(denseArray(criteria)&&criteria.length<=32&&criteria.every(row=>
-      onlyKeys(row,['id','level','reason'])&&validId(row.id)&&
-      LEVELS.includes(row.level)&&
-      (row.reason===undefined||(typeof row.reason==='string'&&
-       row.reason.trim()&&row.reason.length<=500)))&&
-      new Set(criteria.map(row=>row.id)).size===criteria.length,
-      'Invalid or duplicate assessment evidence criteria');
+    let validCriteria=denseArray(criteria)&&criteria.length<=32;
+    const criterionIds=new Set();
+    if(validCriteria)for(let index=0;index<criteria.length;index++){
+      const row=criteria[index];
+      if(!onlyKeys(row,['id','level','reason'])||!validId(row.id)||
+         !LEVELS.includes(row.level)||
+         (row.reason!==undefined&&(typeof row.reason!=='string'||
+          !row.reason.trim()||row.reason.length>500))||
+         criterionIds.has(row.id)){
+        validCriteria=false;break;
+      }
+      criterionIds.add(row.id);
+    }
+    assert(validCriteria,'Invalid or duplicate assessment evidence criteria');
     assert((result.outcome==='completed'||criteria.length===0)&&
       ((result.outcome==='completed'&&Boolean(result.rubricRef))===
         (result.outcome==='completed'&&criteria.length>0)),
@@ -227,9 +240,7 @@
       result.evaluator.revision>0&&
       ['deterministic','plugin'].includes(result.evaluator.source)&&
       onlyKeys(result.evidence,['skillIds','reviewStatus'])&&
-      denseArray(result.evidence.skillIds)&&
-      result.evidence.skillIds.length>0&&result.evidence.skillIds.length<=64&&
-      result.evidence.skillIds.every(validId)&&
+      validEvidenceSkills(result.evidence.skillIds)&&
       typeof result.evidence.reviewStatus==='string'&&
       result.evidence.reviewStatus.length>0&&result.evidence.reviewStatus.length<=64,
       'Incomplete assessment provenance');

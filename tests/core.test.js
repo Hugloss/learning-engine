@@ -320,3 +320,24 @@ test('authored rubric validation checks physical rows despite injected iterators
  assert.throws(()=>Assessment.validateDefinition(q),
   /Invalid or duplicate rubric criterion/);
 });
+
+test('direct assessment validation checks physical evidence arrays, not overridden methods',()=>{
+ const q={ref:{bankId:'physics',id:'q-validation',revision:1},
+  responseSpec:{kind:'numeric'},assessmentSpec:{kind:'numeric-exact',expected:42},
+  skillIds:['arithmetic'],reviewStatus:'reviewed'};
+ const grade=Assessment.fromEvaluator(q,{status:'correct'},
+  {id:'numeric',revision:1});
+ const spoofedSkills={...grade,evidence:{...grade.evidence,skillIds:['../bad']}};
+ spoofedSkills.evidence.skillIds.every=()=>true;
+ assert.throws(()=>Assessment.validateResult(spoofedSkills),
+  /Incomplete assessment provenance/);
+ const spoofedCriteria={...grade,rubricRef:{id:'rubric-one',revision:1},
+  evaluation:{level:'correct',criteria:[
+   {id:'criterion-one',level:'invented'}
+  ]}};
+ spoofedCriteria.evaluation.criteria.every=()=>true;
+ spoofedCriteria.evaluation.criteria.map=()=>['criterion-one'];
+ assert.throws(()=>Assessment.validateResult(spoofedCriteria),
+  /Invalid or duplicate assessment evidence criteria/);
+ assert.doesNotThrow(()=>Assessment.validateResult(grade));
+});
