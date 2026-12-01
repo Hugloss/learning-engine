@@ -687,3 +687,21 @@ test('forged array methods cannot validate physically invalid protected response
  assert.equal(invalid.status,'invalid_answer');
  assert.equal(gradeCalls,0);
 });
+
+test('changing private grade getter cannot rewrite accepted feedback or score counters',async()=>{
+ const f=fixture();
+ let reads=0;
+ f.bank.grade=async()=>Object.defineProperty({},'status',{get(){
+  reads++;return reads===1?'correct':'incorrect';
+ }});
+ const started=await f.create(1);
+ const question=await f.issue(started.sessionId);
+ const recorded=await f.answer(started.sessionId,question.question.instanceId);
+ assert.equal(recorded.feedback.status,'correct');
+ const summary=await f.gate.summary({context:{token:'alice'},
+  sessionId:started.sessionId});
+ assert.deepEqual(summary.results,{
+  correct:1,incorrect:0,partial:0,'needs-review':0,ungraded:0
+ });
+ assert.equal(reads,1);
+});
