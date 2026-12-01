@@ -125,7 +125,9 @@ function validStoredPlan(session){
   // A stored ref may have changing getters. Validate each physical field
   // once and own the exact plan used after authorizing a session.
   for(let index=0;index<refs.length;index++){
-    const source=refs[index];
+    const slot=Object.getOwnPropertyDescriptor(refs,index);
+    if(!slot||!Object.hasOwn(slot,'value'))return false;
+    const source=slot.value;
     if(!isObj(source))return false;
     const ref={bankId:source.bankId,id:source.id,
       revision:source.revision};
