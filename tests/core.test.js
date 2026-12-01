@@ -228,3 +228,35 @@ test('evidence ledger validates the same assessor snapshot that it persists',()=
   'draft observation must not silently become reviewed evidence');
  assert.equal(ledger.entries()[0].reviewStatus,'draft');
 });
+
+test('untrusted assessment toJSON cannot promote a draft to independent evidence',()=>{
+ const q={ref:{bankId:'physics',id:'q-draft',revision:1},
+  responseSpec:{kind:'numeric'},assessmentSpec:{kind:'numeric-exact',expected:42},
+  skillIds:['arithmetic'],reviewStatus:'draft'};
+ const assessment=Assessment.fromEvaluator(q,{status:'correct'},
+  {id:'numeric',revision:1});
+ assessment.toJSON=function(){
+  const {toJSON,...data}=this;
+  return {...data,evidence:{...data.evidence,reviewStatus:'reviewed'}};
+ };
+ const ledger=Assessment.createEvidenceLedger();
+ const row=ledger.record({attemptId:'trial-one',instanceId:'instance-one',
+  mode:'train',assistance:'none',assessment});
+ assert.equal(row.reviewStatus,'draft');
+ assert.equal(ledger.report({bankId:'physics'}).qualifiedIndependentAttempts,0);
+ assert.equal(ledger.entries()[0].reviewStatus,'draft');
+});
+test('assessment summary ignores a private toJSON that changes the outcome',()=>{
+ const q={ref:{bankId:'physics',id:'q-summary',revision:1},
+  responseSpec:{kind:'numeric'},assessmentSpec:{kind:'numeric-exact',expected:42},
+  skillIds:['arithmetic'],reviewStatus:'reviewed'};
+ const assessment=Assessment.fromEvaluator(q,{status:'correct'},
+  {id:'numeric',revision:1});
+ assessment.toJSON=function(){
+  const {toJSON,...data}=this;
+  return {...data,status:'incorrect',evaluation:{level:'incorrect',criteria:[]}};
+ };
+ const result=Assessment.summarize([assessment]);
+ assert.equal(result.byLevel.correct,1);
+ assert.equal(result.byLevel.incorrect,0);
+});
