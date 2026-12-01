@@ -260,3 +260,39 @@ test('assessment summary ignores a private toJSON that changes the outcome',()=>
  assert.equal(result.byLevel.correct,1);
  assert.equal(result.byLevel.incorrect,0);
 });
+
+test('forged rubric iterators cannot turn a failed physical criterion into success',()=>{
+ const q={ref:{bankId:'physics',id:'q-rubric',revision:1},
+  responseSpec:{kind:'numeric'},skillIds:['reading'],reviewStatus:'reviewed',
+  assessmentSpec:{kind:'numeric-exact',expected:42,rubric:{
+   id:'rubric-one',revision:1,criteria:[{
+    id:'criterion-one',description:'Synthetic requirement',required:true
+   }]
+  }}};
+ const physical=[{id:'criterion-one',level:'incorrect'}];
+ physical[Symbol.iterator]=function*(){
+  yield {id:'criterion-one',level:'correct'};
+ };
+ assert.throws(()=>Assessment.fromEvaluator(q,{
+  status:'correct',criteria:physical
+ },{id:'numeric',revision:1}),/Cannot pass a failed required criterion/);
+ const legitimate=Assessment.fromEvaluator(q,{status:'correct',
+  criteria:[{id:'criterion-one',level:'correct'}]},{
+  id:'numeric',revision:1
+ });
+ assert.equal(legitimate.evaluation.criteria[0].level,'correct');
+});
+test('rubric checks reject missing physical slots despite forged iterable output',()=>{
+ const q={ref:{bankId:'physics',id:'q-rubric',revision:1},
+  responseSpec:{kind:'numeric'},skillIds:['reading'],reviewStatus:'reviewed',
+  assessmentSpec:{kind:'numeric-exact',expected:42,rubric:{
+   id:'rubric-one',revision:1,criteria:[{
+    id:'criterion-one',description:'Synthetic requirement',required:true
+   }]
+  }}};
+ const sparse=new Array(1);
+ sparse[Symbol.iterator]=function*(){yield {id:'criterion-one',level:'correct'};};
+ assert.throws(()=>Assessment.fromEvaluator(q,{
+  status:'correct',criteria:sparse
+ },{id:'numeric',revision:1}),/Invalid or duplicate rubric result/);
+});

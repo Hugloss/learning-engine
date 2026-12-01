@@ -124,24 +124,46 @@
   }
   function normalizedCriteria(question,raw,level){
     const rubric=question.assessmentSpec.rubric;
-    const supplied=raw.criteria===undefined?[]:raw.criteria;
+    const rawCriteria=raw.criteria;
+    const supplied=rawCriteria===undefined?[]:rawCriteria;
     assert(Array.isArray(supplied),'Invalid assessment criteria');
     if(!rubric||level===null){
       assert(supplied.length===0,'Unexpected criteria for ungraded or non-rubric answer');
       return [];
     }
-    const expected=rubric.criteria;
-    assert(supplied.length===expected.length,'Incomplete rubric assessment');
-    const rows=new Map();
-    for(const row of supplied){
-      assert(object(row)&&validId(row.id)&&LEVELS.includes(row.level)&&
-        !rows.has(row.id),'Invalid or duplicate rubric result');
-      if(row.reason!==undefined)
-        assert(typeof row.reason==='string'&&row.reason.trim()&&row.reason.length<=500,
-          'Invalid rubric reason');
-      rows.set(row.id,row);
+    const sourceCriteria=rubric.criteria;
+    assert(Array.isArray(sourceCriteria)&&sourceCriteria.length>0&&
+      sourceCriteria.length<=32,'Invalid assessment rubric');
+    assert(supplied.length===sourceCriteria.length,'Incomplete rubric assessment');
+    // Both authoring and grading arrays can supply deceptive iterators or
+    // overridden methods. Only bounded physical slots establish authority.
+    const expected=[],expectedIds=new Set(),rows=new Map();
+    for(let index=0;index<sourceCriteria.length;index++){
+      const slot=Object.getOwnPropertyDescriptor(sourceCriteria,index);
+      assert(slot&&Object.hasOwn(slot,'value')&&object(slot.value),
+        'Invalid assessment rubric');
+      const criterion=slot.value,id=criterion.id,required=criterion.required;
+      assert(validId(id)&&typeof criterion.description==='string'&&
+        criterion.description.trim()&&
+        (required===undefined||typeof required==='boolean')&&
+        !expectedIds.has(id),'Invalid assessment rubric');
+      expectedIds.add(id);
+      expected.push({id,required});
     }
-    assert(expected.every(row=>rows.has(row.id)),'Rubric result contains unknown criteria');
+    for(let index=0;index<supplied.length;index++){
+      const slot=Object.getOwnPropertyDescriptor(supplied,index);
+      assert(slot&&Object.hasOwn(slot,'value')&&object(slot.value),
+        'Invalid or duplicate rubric result');
+      const row=slot.value,id=row.id,grade=row.level,reason=row.reason;
+      assert(validId(id)&&LEVELS.includes(grade)&&
+        !rows.has(id),'Invalid or duplicate rubric result');
+      if(reason!==undefined)
+        assert(typeof reason==='string'&&reason.trim()&&reason.length<=500,
+          'Invalid rubric reason');
+      rows.set(id,{level:grade,reason});
+    }
+    assert(expected.every(row=>rows.has(row.id)),
+      'Rubric result contains unknown criteria');
     const criteria=expected.map(row=>{
       const grade=rows.get(row.id);
       return {id:row.id,level:grade.level,
