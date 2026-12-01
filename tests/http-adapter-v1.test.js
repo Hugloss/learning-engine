@@ -148,3 +148,41 @@ test('HTTP adapter rejects invalid production origin configuration',()=>{
   createSession(){},nextQuestion(){},submitAnswer(){},summary(){}
  },{allowedOrigin:'http://alice.example'}),/origin/);
 });
+
+test('HTTP error retry metadata is bounded and limited to 429 responses',async()=>{
+ const session='a'.repeat(43),token='alice-synthetic-test-token';
+ let current={code:'unauthorized',retryAfterMs:30_000};
+ const fake={
+  createSession:async()=>({}),nextQuestion:async()=>({}),
+  submitAnswer:async()=>({}),
+  async summary(){throw Object.assign(Error('private backend detail'),current);}
+ };
+ const server=http.createServer(HttpAdapter.createHttpHandler(fake));
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+ const root='http://127.0.0.1:'+server.address().port;
+ try{
+  for(const [code,ms,status,header] of [
+   ['unauthorized',30_000,401,null],
+   ['session_not_found',30_000,404,null],
+   ['service_unavailable',30_000,503,null],
+   ['cooldown',30_000,429,'30'],
+   ['daily_quota',86_400_000,429,'86400'],
+   ['cooldown',86_400_001,429,null],
+   ['cooldown',1e308,429,null],
+   ['cooldown',2.5,429,null]
+  ]){
+   current={code,retryAfterMs:ms};
+   const response=await fetch(root+'/v1/learning/sessions/'+session,{
+    headers:{Authorization:'Bearer '+token}});
+   assert.equal(response.status,status,code);
+   assert.equal(response.headers.get('retry-after'),header,code);
+   const payload=await response.json();
+   assert.equal(payload.error,code);
+   assert.equal(Object.hasOwn(payload,'retryAfterMs'),header!==null,code);
+   assert.equal(JSON.stringify(payload).includes('private backend'),false);
+  }
+ }finally{
+  server.closeAllConnections();
+  await new Promise(resolve=>server.close(resolve));
+ }
+});
