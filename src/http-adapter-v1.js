@@ -45,6 +45,28 @@ function allowedFields(object,names){
 }
 // JSON.parse keeps only the last duplicate object key. Reject ambiguous
 // source packets before accepting any authority-bearing request fields.
+const SINGLETON_REQUEST_HEADERS=new Set([
+ 'host','authorization','origin','content-type','content-length',
+ 'transfer-encoding'
+]);
+function hasUnambiguousRequestHeaders(req){
+ // Real Node HTTP requests expose rawHeaders. Direct synthetic port
+ // fixtures may omit them; keep those fixtures backward compatible.
+ if(req.rawHeaders===undefined)return true;
+ const raw=req.rawHeaders;
+ if(!Array.isArray(raw)||raw.length===0||raw.length%2!==0)return false;
+ const seen=new Set();
+ for(let index=0;index<raw.length;index+=2){
+  if(typeof raw[index]!=='string'||typeof raw[index+1]!=='string')
+   return false;
+  const name=raw[index].toLowerCase();
+  if(SINGLETON_REQUEST_HEADERS.has(name)){
+   if(seen.has(name))return false;
+   seen.add(name);
+  }
+ }
+ return true;
+}
 function hasDuplicateJsonKeys(source){
  const stack=[];
  for(let index=0;index<source.length;index++){
@@ -141,8 +163,16 @@ function createHttpHandler(delivery,{allowedOrigin=null,maxBodyBytes=4096}={}){
     throw new Error('Invalid HTTP request body limit');
   return async function protectedLearningHttp(req,res){
     try{
+      // Proxies and Node may normalize repeated Authorization/Origin/Host
+      // headers differently. Never dispatch an ambiguous request.
+      if(!hasUnambiguousRequestHeaders(req)){
+        response(res,400,{error:'invalid_headers'});
+        return;
+      }
       const origin=req.headers.origin;
-      if(origin&&(allowedOrigin===null||origin!==allowedOrigin)){
+      if(origin!==undefined&&(
+        typeof origin!=='string'||!origin||
+        allowedOrigin===null||origin!==allowedOrigin)){
         response(res,403,{error:'origin_not_allowed'});
         return;
       }
