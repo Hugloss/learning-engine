@@ -64,7 +64,12 @@
     catch(_){return bad()}
   }
   function create(registry,{mode,refs,seed=0,sessionId='local-session'}={}){
-    if(!registry||typeof registry.present!=='function'||typeof registry.assess!=='function')
+    // Presenter and grader capabilities are pinned when a round is created.
+    // Replacing an adapter method later must not change the question shown
+    // or degrade an independently qualified detailed assessment to a fallback.
+    const presentPort=registry?.present,assessPort=registry?.assess,
+      detailedPort=registry?.assessDetailed;
+    if(!registry||typeof presentPort!=='function'||typeof assessPort!=='function')
       throw new Error('Question registry is required');
     if(!['train','test'].includes(mode))throw new Error('Unsupported game mode');
     if(!Array.isArray(refs)||refs.length===0||refs.length>100)
@@ -119,7 +124,8 @@
       return {ref:Object.freeze({...ref}),instanceId,
         // The injected presenter receives its own copy, never the canonical
         // reference held for grading, session evidence and final outcomes.
-        visible:registry.present({...ref},{seed:(seed+index)>>>0,instanceId}),
+        visible:Reflect.apply(presentPort,registry,[
+          {...ref},{seed:(seed+index)>>>0,instanceId}]),
         grade:null,assessment:null,assistance:'unknown',publicPacket:null};
     });
     let index=0;
@@ -223,8 +229,8 @@
       // for a question whose learner-facing presentation failed validation.
       // Validate and cache the original packet before invoking the grader.
       if(row.publicPacket===null)current();
-      const detailed=typeof registry.assessDetailed==='function'?
-        registry.assessDetailed({...row.ref},response):null;
+      const detailed=typeof detailedPort==='function'?
+        Reflect.apply(detailedPort,registry,[{...row.ref},response]):null;
       // A private assessment adapter may reuse or mutate its result object
       // after grading. Freeze the accepted evidence by copying and rechecking
       // the exact serialized value before changing the round state.
@@ -238,7 +244,7 @@
           throw new Error('Assessment question reference mismatch');
       }
       const rawGrade=captured?{status:captured.status}:
-        registry.assess({...row.ref},response);
+        Reflect.apply(assessPort,registry,[{...row.ref},response]);
       // Only a validated grading status can become feedback or final
       // evidence. Never retain assessor-owned objects or extra private keys.
       const status=rawGrade?.status;
