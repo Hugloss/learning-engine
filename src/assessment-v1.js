@@ -101,13 +101,24 @@
       Number.isSafeInteger(rubric.revision)&&rubric.revision>=1&&
       Array.isArray(rubric.criteria)&&rubric.criteria.length>0&&rubric.criteria.length<=32,
       'Invalid assessment rubric');
-    const ids=new Set();
-    for(const criterion of rubric.criteria){
-      assert(object(criterion)&&validId(criterion.id)&&
-        typeof criterion.description==='string'&&criterion.description.trim()&&
-        (criterion.required===undefined||typeof criterion.required==='boolean')&&
-        !ids.has(criterion.id),'Invalid or duplicate rubric criterion');
-      ids.add(criterion.id);
+    const ids=new Set(),criteria=rubric.criteria;
+    // Private authoring arrays can hide malformed or duplicate physical
+    // criteria behind an overridden iterator. Validate every actual slot.
+    for(let index=0;index<criteria.length;index++){
+      const slot=Object.getOwnPropertyDescriptor(criteria,index);
+      assert(slot&&Object.hasOwn(slot,'value')&&object(slot.value),
+        'Invalid or duplicate rubric criterion');
+      const criterion=slot.value;
+      const id=Object.getOwnPropertyDescriptor(criterion,'id');
+      const description=Object.getOwnPropertyDescriptor(criterion,'description');
+      const required=Object.getOwnPropertyDescriptor(criterion,'required');
+      assert(id&&Object.hasOwn(id,'value')&&validId(id.value)&&
+        description&&Object.hasOwn(description,'value')&&
+        typeof description.value==='string'&&description.value.trim()&&
+        (!required||(Object.hasOwn(required,'value')&&
+          typeof required.value==='boolean'))&&
+        !ids.has(id.value),'Invalid or duplicate rubric criterion');
+      ids.add(id.value);
     }
   }
   function levelFor(status,proposed){
