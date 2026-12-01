@@ -25,7 +25,53 @@
     Object.hasOwn(ref,'revision')&&validId(ref.bankId)&&validId(ref.id)&&
     Number.isSafeInteger(ref.revision)&&ref.revision>=1;
   const assert=(ok,message)=>{if(!ok)throw new Error(message);};
-  const copy=value=>JSON.parse(JSON.stringify(value));
+  // Assessment evidence comes from private grading adapters. JSON.stringify
+  // would invoke an untrusted toJSON() and permit it to fabricate review
+  // status, outcome or policy metadata before the actual row is validated.
+  // Read only bounded physical JSON-like fields; a getter is captured once.
+  function copy(value){
+    const path=new WeakSet();
+    let remaining=2048;
+    function clone(input,depth){
+      if(input===null||typeof input==='string'||typeof input==='boolean')
+        return input;
+      if(typeof input==='number'&&Number.isFinite(input))return input;
+      if((!object(input)&&!Array.isArray(input))||
+         depth>12||remaining--<=0||path.has(input))
+        throw new Error('Invalid assessment evidence snapshot');
+      path.add(input);
+      try{
+        if(Array.isArray(input)){
+          if(input.length>64)throw new Error('Invalid assessment evidence snapshot');
+          const result=[];
+          for(let index=0;index<input.length;index++){
+            const item=Object.getOwnPropertyDescriptor(input,index);
+            if(!item||!Object.hasOwn(item,'value'))
+              throw new Error('Invalid assessment evidence snapshot');
+            result.push(clone(item.value,depth+1));
+          }
+          return result;
+        }
+        const prototype=Object.getPrototypeOf(input);
+        if(prototype!==Object.prototype&&prototype!==null)
+          throw new Error('Invalid assessment evidence snapshot');
+        const keys=Object.keys(input);
+        if(keys.length>32)throw new Error('Invalid assessment evidence snapshot');
+        const result={};
+        for(const key of keys){
+          if(key==='toJSON')continue;
+          if(key==='__proto__'||key==='constructor'||key==='prototype')
+            throw new Error('Invalid assessment evidence snapshot');
+          const item=Object.getOwnPropertyDescriptor(input,key);
+          if(!item)throw new Error('Invalid assessment evidence snapshot');
+          const raw=Object.hasOwn(item,'value')?item.value:input[key];
+          if(raw!==undefined)result[key]=clone(raw,depth+1);
+        }
+        return result;
+      }finally{path.delete(input);}
+    }
+    return clone(value,0);
+  }
 
   // Attempt/instance IDs are opaque ledger keys, not display strings.
   // Reject invisible direction controls and delimiter spoofing without changing
