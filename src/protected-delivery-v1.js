@@ -55,6 +55,7 @@ function validateLimits(overrides){
 // Authenticated tenant and subject IDs are opaque keys, not emoji text.
 // Reject format controls that can spoof, alias or obscure storage identities.
 const ID_CONTROL=/[\u0000-\u001f\u007f-\u009f\u00ad\u061c\u180e\u200b-\u200f\u2028-\u202e\u2060\u2066-\u2069\ufeff]/u;
+const UNPAIRED_SURROGATE=/[\uD800-\uDFFF]/u;
 function validateIdentity(value){
   // Read authenticated claims once, before checking or composing storage
   // keys. A changing adapter getter must not rebind the subject afterward.
@@ -63,14 +64,14 @@ function validateIdentity(value){
   }:null;
   assert(captured&&typeof captured.tenantId==='string'&&
     typeof captured.subjectId==='string'&&
-    captured.tenantId.trim().length>0&&
+    captured.tenantId.length>0&&captured.tenantId.length<=128&&
+    captured.subjectId.length>0&&captured.subjectId.length<=128&&
     captured.tenantId===captured.tenantId.trim()&&
-    captured.tenantId.length<=128&&
-    captured.subjectId.trim().length>0&&
     captured.subjectId===captured.subjectId.trim()&&
-    captured.subjectId.length<=128&&
     !ID_CONTROL.test(captured.tenantId)&&
-    !ID_CONTROL.test(captured.subjectId),'unauthorized');
+    !ID_CONTROL.test(captured.subjectId)&&
+    !UNPAIRED_SURROGATE.test(captured.tenantId)&&
+    !UNPAIRED_SURROGATE.test(captured.subjectId),'unauthorized');
   // Do not persist or expose any other claim from an auth provider.
   return captured;
 }
