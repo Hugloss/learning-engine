@@ -207,10 +207,12 @@ test('duplicate and oversized rubric observations cannot inflate criterion needs
 test('independent evidence cannot replay one issued instance with another attempt ID',()=>{
  const store=ledger();
  add(store,'first','correct',{instanceId:'same-issue'});
- add(store,'second','correct',{instanceId:'same-issue'});
- assert.throws(()=>D.evidenceView({entries:store.entries(),focus}),
+ // The ledger now rejects duplicate qualified instances at write time.
+ // Build external evidence directly to exercise this *decision* boundary.
+ const first=store.entries()[0];
+ const rows=[first,{...first,attemptId:'attempt:second'}];
+ assert.throws(()=>D.evidenceView({entries:rows,focus}),
   /Duplicate independently qualified question instance/);
- const rows=store.entries();
  rows[1].assistance='retry';
  const safe=D.evidenceView({entries:rows,focus});
  assert.equal(safe.observedAttempts,2);
@@ -221,10 +223,10 @@ test('independent evidence cannot replay one issued instance with another attemp
 test('policy evidence rejects an unassisted result after a hint on the same instance',()=>{
  const store=ledger();
  add(store,'hint','correct',{instanceId:'shared-instance',assistance:'hint'});
- add(store,'later','correct',{instanceId:'shared-instance',assistance:'none'});
- assert.throws(()=>D.evidenceView({entries:store.entries(),focus}),
+ const first=store.entries()[0];
+ const valid=[first,{...first,attemptId:'attempt:later',assistance:'none'}];
+ assert.throws(()=>D.evidenceView({entries:valid,focus}),
   /Duplicate independently qualified question instance/);
- const valid=store.entries();
  valid[1].assistance='retry';
  assert.equal(D.evidenceView({entries:valid,focus}).qualifiedIndependentAttempts,0);
 });
@@ -439,4 +441,35 @@ test('coordinator keeps the registered private policy implementation pinned',asy
  assert.equal(decision.action,'hold');
  assert.equal(decision.policyRef.id,'registered-private');
  assert.deepEqual([originalCalls,replacementCalls],[1,0]);
+});
+
+test('decision evidence cannot use toJSON to promote a draft assessment',()=>{
+ const store=ledger();
+ add(store,'unreviewed','correct',{
+  assessment:assessment('correct','q-draft','draft')});
+ const physical=store.entries()[0];
+ Object.defineProperty(physical,'toJSON',{enumerable:false,value:()=>({
+  ...physical,reviewStatus:'reviewed'
+ })});
+ assert.throws(()=>D.evidenceView({entries:[physical],focus}),
+  /Invalid learning evidence/);
+ const plain={...physical};
+ const summary=D.evidenceView({entries:[plain],focus});
+ assert.equal(summary.qualifiedIndependentAttempts,0);
+ assert.equal(summary.unreviewedObservations,1);
+});
+test('policy decisions cannot serialize unauthorized targets as approved ones',()=>{
+ const expected={snapshotId:'snap-one',focus,
+  allowedBankIds:['physics'],policyRef:{id:'private-policy',revision:4}};
+ const original={schemaVersion:D.DECISION_VERSION,
+  policyRef:{...expected.policyRef},snapshotId:'snap-one',focus,
+  action:'practice_similar',reasonCode:'needs_reinforcement',
+  target:{bankId:'medicine',id:'unlisted',revision:1}};
+ Object.defineProperty(original,'toJSON',{enumerable:false,value:()=>({
+  ...original,target:{bankId:'physics',id:'authorized',revision:1}
+ })});
+ assert.throws(()=>D.validateDecision(original,expected),
+  /Invalid private policy decision envelope/);
+ const plain={...original,target:{bankId:'physics',id:'authorized',revision:1}};
+ assert.equal(D.validateDecision(plain,expected).target.id,'authorized');
 });
