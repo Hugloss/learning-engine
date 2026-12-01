@@ -381,7 +381,19 @@ function opaquePresentation(spec){
   const kind=spec.kind;
   assert(['single-choice','ordering','numeric','multi-select'].includes(kind),
     'unsafe_public_projection');
-  if(kind==='numeric')return {publicSpec:{kind},optionMap:null};
+  // Numeric questions never carry a hidden authored choice inventory or
+  // a selection count. Likewise only multi-select may declare a count.
+  const absentField=name=>{
+    const slot=Object.getOwnPropertyDescriptor(spec,name);
+    return !slot||(Object.hasOwn(slot,'value')&&slot.value===undefined);
+  };
+  if(kind==='numeric'){
+    assert(absentField('options')&&absentField('selectionCount'),
+      'unsafe_public_projection');
+    return {publicSpec:{kind},optionMap:null};
+  }
+  if(kind!=='multi-select')
+    assert(absentField('selectionCount'),'unsafe_public_projection');
   const sourceOptions=spec.options;
   const selectionCount=kind==='multi-select'?spec.selectionCount:undefined;
   assert(Array.isArray(sourceOptions)&&sourceOptions.length>=2&&
