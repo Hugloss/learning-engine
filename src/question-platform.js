@@ -38,6 +38,15 @@
     }
     return rows;
   }
+  // Private grading authority must be an owned physical value, never a
+  // getter that can return a different key during validation and grading.
+  function ownAssessmentValue(source,name){
+    const field=source&&typeof source==='object'?
+      Object.getOwnPropertyDescriptor(source,name):null;
+    assert(field&&Object.hasOwn(field,'value'),
+      'Invalid authored grading authority');
+    return field.value;
+  }
   function physicalChoiceIds(value){
     // Client selections and authored keys are bounded ordered arrays. Never
     // use an injected iterator/every/some to decide whether an attempt
@@ -288,16 +297,50 @@
       assert(validText(prompt)&&
         (stimulus===undefined||stimulus===null||validText(stimulus))&&
         skillIds!==null,'Invalid question text or skills');
-      const spec=question.responseSpec,assessment=question.assessmentSpec;
+      const spec=ownAssessmentValue(question,'responseSpec'),
+        assessment=ownAssessmentValue(question,'assessmentSpec');
       assert(obj(spec)&&obj(assessment),'Missing response/assessment specification');
-      const kind=spec.kind,selectionCount=spec.selectionCount;
+      const kind=ownAssessmentValue(spec,'kind');
+      const selectionCount=kind==='multi-select'?
+        ownAssessmentValue(spec,'selectionCount'):spec.selectionCount;
       const choiceKind=['single-choice','ordering','multi-select'].includes(kind);
       const optionError=kind==='single-choice'?'Invalid choice':
         kind==='ordering'?'Invalid ordering option':
         'Invalid multi-select option';
-      const options=choiceKind&&Array.isArray(spec.options)&&
-        spec.options.length>=2&&spec.options.length<=12?
-        physicalOptions(spec.options,optionError):null;
+      const rawOptions=choiceKind?ownAssessmentValue(spec,'options'):null;
+      const options=choiceKind&&Array.isArray(rawOptions)&&
+        rawOptions.length>=2&&rawOptions.length<=12?
+        physicalOptions(rawOptions,optionError):null;
+      // Build a narrow, owned grading snapshot for the four built-in kinds.
+      // Later private getters (including reviewStatus) cannot alter a key
+      // between validation and the evaluator's synchronous grade call.
+      let gradingQuestion=null;
+      if(['single-choice','ordering','multi-select','numeric'].includes(kind)){
+        const pinnedResponse={kind,...(choiceKind?{options}:{}),
+          ...(kind==='multi-select'?{selectionCount}:{})};
+        const pinnedAssessment={kind:ownAssessmentValue(assessment,'kind')};
+        if(kind==='single-choice')
+          pinnedAssessment.correctOptionId=
+            ownAssessmentValue(assessment,'correctOptionId');
+        if(kind==='ordering'){
+          pinnedAssessment.correctOrder=physicalChoiceIds(
+            ownAssessmentValue(assessment,'correctOrder'));
+          assert(pinnedAssessment.correctOrder,'Invalid authored grading authority');
+        }
+        if(kind==='multi-select'){
+          pinnedAssessment.correctOptionIds=physicalChoiceIds(
+            ownAssessmentValue(assessment,'correctOptionIds'));
+          assert(pinnedAssessment.correctOptionIds,
+            'Invalid authored grading authority');
+        }
+        if(kind==='numeric'){
+          pinnedAssessment.expected=ownAssessmentValue(assessment,'expected');
+          if(Object.hasOwn(assessment,'tolerance'))
+            pinnedAssessment.tolerance=ownAssessmentValue(assessment,'tolerance');
+        }
+        gradingQuestion={responseSpec:pinnedResponse,
+          assessmentSpec:pinnedAssessment};
+      }
       const evaluator=evaluators.get(kind);
       assert(evaluator,'Unsupported response kind: '+kind);
       Assessment.validateDefinition(question);
@@ -317,7 +360,7 @@
       }
       const reviewStatus=question.reviewStatus||'unspecified';
       return {question,ref,prompt,stimulus:stimulus??null,
-        skillIds,reviewStatus,kind,selectionCount,options};
+        skillIds,reviewStatus,kind,selectionCount,options,gradingQuestion};
     }
     function register(bank){
       assert(bank&&typeof bank.describe==='function'&&typeof bank.listQuestionIds==='function'&&
@@ -411,7 +454,8 @@
     }
     function assessDetailed(ref,response){
       const checked=canonicalRef(ref);
-      const {question,kind,skillIds,reviewStatus}=resolveChecked(checked);
+      const {question,kind,skillIds,reviewStatus,gradingQuestion}=
+        resolveChecked(checked);
       const evaluator=evaluators.get(kind);
       // Only a captured version of the authored rubric/policy reference may
       // qualify a completed attempt. A custom grader must never promote a
@@ -419,7 +463,7 @@
       let assessmentSpec;
       try{assessmentSpec=snapshotAssessmentMetadata(question.assessmentSpec)}
       catch(_){throw new Error('Invalid assessment definition snapshot')}
-      const raw=evaluator.grade(question,response);
+      const raw=evaluator.grade(gradingQuestion||question,response);
       const builtin=['single-choice','numeric','ordering','multi-select'].includes(kind);
       // Use only the fields required by the versioned assessment contract.
       // Spreading the entire bank question here would invoke arbitrary
