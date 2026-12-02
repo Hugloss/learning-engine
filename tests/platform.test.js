@@ -77,7 +77,7 @@ test('sparse ordering arrays never count as complete graded responses',()=>{
  assert.equal(engine.assess(ref,['step-one','step-two']).status,'correct');
  const corrupted={...base,assessmentSpec:{kind:'ordering',
   correctOrder:[,'step-two']}};
- assert.throws(()=>register(corrupted),/Invalid ordering answer/);
+ assert.throws(()=>register(corrupted),/Invalid authored grading authority/);
 });
 
 
