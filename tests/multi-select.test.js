@@ -120,6 +120,6 @@ test('sparse multi-select responses and authored keys are rejected',()=>{
  }
  const authored=question();
  authored.assessmentSpec.correctOptionIds=[,'private-feather'];
- assert.throws(()=>registry(authored),/Invalid multi-select answer definition/);
+ assert.throws(()=>registry(authored),/Invalid authored grading authority/);
  assert.equal(engine.assess(ref,['private-gem','private-feather']).status,'correct');
 });

@@ -27,16 +27,18 @@ function fixture({numeric=false,mutate=()=>{}}={}){
  const store={capabilities:{atomicAccountTransactions:true,
   durableAcrossRestarts:true,sharedAcrossWorkers:true},
   async transact(_key,run){return run(state);}};
- let graded=0,lastAnswer;
+ let graded=0,lastAnswer,lastRef;
  const gate=ProtectedDelivery.createProtectedDelivery({
   authenticate:async()=>({tenantId:'synthetic',subjectId:'learner'}),
   bank:{async plan(){throw Error('Not needed for resume');},
    async present(){throw Error('Not needed for resume');},
-   async grade({answer}){graded++;lastAnswer=answer;return {status:'correct'};}},
+   async grade({answer,ref}){
+    graded++;lastAnswer=answer;lastRef=ref;return {status:'correct'};
+   }},
   store,now:()=>1000000
  });
  return {gate,packet,current,state,grades:()=>graded,
-  lastAnswer:()=>lastAnswer,request:{context:{},sessionId}};
+  lastAnswer:()=>lastAnswer,lastRef:()=>lastRef,request:{context:{},sessionId}};
 }
 test('a valid persisted protected packet can be resumed without private metadata',async()=>{
  for(const numeric of [false,true]){
@@ -183,8 +185,10 @@ test('validated persisted option getter cannot retarget private grading',async()
  }});
  const resumed=await f.gate.nextQuestion(f.request);
  assert.equal(resumed.resumed,true);
- assert.equal(Object.getOwnPropertyDescriptor(f.current.optionMap,choiceA)
-  .get,undefined,'the stored map is replaced by a plain owned snapshot');
+ const stored=f.state.sessions[0].current;
+ assert.notStrictEqual(stored,f.current);
+ assert.equal(Object.getOwnPropertyDescriptor(stored.optionMap,choiceA)
+  .value,'option-a','the stored map is replaced by a plain owned snapshot');
  const recorded=await f.gate.submitAnswer({...f.request,instanceId,
   response:choiceA});
  assert.equal(recorded.status,'recorded');
@@ -205,13 +209,15 @@ test('validated persisted reference getter cannot retarget private grading',asyn
  // capture one semantic ID, then freeze the grading authority to that ID.
  const resumed=await f.gate.nextQuestion(f.request);
  assert.equal(resumed.resumed,true);
- assert.equal(f.current.ref.id,'question-one');
- assert.equal(Object.getOwnPropertyDescriptor(f.current.ref,'id').get,
-  undefined,'a stored private reference getter must not survive validation');
+ const stored=f.state.sessions[0].current;
+ assert.notStrictEqual(stored,f.current);
+ assert.equal(Object.getOwnPropertyDescriptor(stored.ref,'id').value,
+  'question-one','a stored private reference getter must not survive validation');
  const grade=await f.gate.submitAnswer({...f.request,instanceId,
   response:choiceA});
  assert.equal(grade.status,'recorded');
  assert.equal(f.lastAnswer(),'option-a');
+ assert.deepEqual(f.lastRef(),refs[0]);
  assert.equal(f.grades(),1);
  assert.equal(reads,2,'only admission and active packet may read original getter');
 });
