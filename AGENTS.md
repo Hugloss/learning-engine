@@ -113,8 +113,7 @@ For documentation-only PRs, inspect links/contracts locally. `[skip ci]` may be 
   Tests/exams must continue to hide feedback until authorized.
 
 
-
-## Protected boundary lessons from Cycles 106–135
+## Protected delivery boundaries
 
 When extending the v1 protected-delivery or generic decision contracts,
 preserve these tested, provider-neutral invariants:
@@ -156,11 +155,9 @@ preserve these tested, provider-neutral invariants:
 These rules support the reusable public engine only. They are **not**
 authorization to publish a private question bank, activate unreviewed content,
 enable accounts, deploy protected storage, or declare Ordjakten replaced.
-See the checkpoint in `Hugloss/learning-app/MIGRATION.md` for current
-qualification and archival gates.
 
 
-## HTTP adapter error and header integrity — 1 December 2026
+## HTTP error and header integrity
 
 A production integrator still owns authentication, TLS, durable storage and
 the real deployment. Inside the generic server-only HTTP adapter, preserve
@@ -180,19 +177,11 @@ the following fail-closed protocol rules:
   objects, invalid lengths and body/declared-length mismatches before
   invoking any protected delivery port. Keep the existing streamed request
   byte limit; it is not replaced by a declared Content-Length alone.
-- The accepted behavior is implemented in
-  [engine PR #134](https://github.com/Hugloss/learning-engine/pull/134),
-  [engine PR #135](https://github.com/Hugloss/learning-engine/pull/135)
-  and [engine PR #136](https://github.com/Hugloss/learning-engine/pull/136),
-  with native HTTP regressions in `tests/http-adapter-v1.test.js`.
-  Focused source-exact isolated checks do **not** substitute for running
-  the native Node HTTP suite or for live reverse-proxy/TLS qualification.
+- Exercise the native HTTP adapter in `tests/http-adapter-v1.test.js`.
+  Verify reverse proxy and TLS behavior on a real host for deployment claims.
 
 
-## Additional protected/evidence integrity lessons — December 1, 2026
-
-See [the ten-PR engine hardening checkpoint](docs/LEARNING-ENGINE-SECURITY-CYCLES-137-146-2026-12-01.md) for merge commits, reproduced defects, focused test counts and caveats.
-
+## Protect session and evidence integrity
 - A mere `Object.hasOwn(array,index)` check is insufficient: accessor-backed numeric slots are **not authoritative data**. Require own **value descriptors** for private plans, choice definitions, submitted ordering/multi-select answers, media inventories and external learning evidence arrays. Bound lengths first, avoid custom array methods and preserve only plain captured values.
 - Treat a persisted session record as untrusted top-level data, never a live getter-backed authorization object. Capture its own fields before deciding session phase, quota and whether another account session may start. Retain the explicitly supported compact, completed historical metadata case.
 - Pin private grading ports at authorization/registration and standalone session setup. A later `validate`, `grade`, `assessDetailed`, `assess` or `present` method replacement must not retarget assessment provenance, promote a wrong answer or erase detailed evidence. Preserve the original method receiver where legacy adapters rely on it.
@@ -200,7 +189,7 @@ See [the ten-PR engine hardening checkpoint](docs/LEARNING-ENGINE-SECURITY-CYCLE
 - Only the real native `npm test`, multi-repository integration and browser/editorial/HTTPS acceptance steps can qualify release readiness. Isolated source-exact JavaScript tests must always be reported as limited evidence.
 
 
-## Canonical protected JSON admission — 1 December 2026
+## Canonical protected JSON admission
 
 The server-only protected v1 HTTP adapter accepts at most one bounded
 request body, not an ambiguous sequence of competing representations.
@@ -217,24 +206,13 @@ request body, not an ambiguous sequence of competing representations.
   validation or the authenticated bank's own permission and grading
   checks. Valid canonical session JSON must stay compatible.
 - Keep the paired negative and positive native tests in
-  `tests/http-adapter-v1.test.js`. The implementation is documented
-  in [engine PR #142](https://github.com/Hugloss/learning-engine/pull/142).
-  Isolated V8 checks are limited evidence, not proof of actual Node HTTP
-  networking, real private bank integration or public HTTPS acceptance.
+  `tests/http-adapter-v1.test.js`.
 
 
-## Grading and evidence data-only admission — December 1, 2026
+## Grading and evidence data-only admission
 
 The public runtime's recorded mastery and submitted test evidence must never
 come from a getter-backed assessment field or a changed JSON serialization.
-The following invariants are implemented and regression-covered in merged
-engine PRs [#159](https://github.com/Hugloss/learning-engine/pull/159),
-[#160](https://github.com/Hugloss/learning-engine/pull/160),
-[#161](https://github.com/Hugloss/learning-engine/pull/161),
-[#162](https://github.com/Hugloss/learning-engine/pull/162),
-[#163](https://github.com/Hugloss/learning-engine/pull/163),
-[#164](https://github.com/Hugloss/learning-engine/pull/164) and
-[#165](https://github.com/Hugloss/learning-engine/pull/165):
 
 - **Record only physical graded evidence.** Validating a one-read getter does
   not prove an independently reviewed outcome. Require bounded own data
@@ -252,11 +230,11 @@ engine PRs [#159](https://github.com/Hugloss/learning-engine/pull/159),
   previously validated learner question or assessment. Standalone session
   display caches, result exports and evidence must use bounded own-data
   snapshotting rather than `JSON.parse(JSON.stringify(...))`.
-- **No synthetic graduation.** Native Node suites and the actual four-repo
-  private-bank, browser, editorial and HTTPS acceptance workflow remain
-  mandatory. A passing focused isolated V8 test or merged PR does **not**
-  certify child learning progress, subject mastery or release readiness.
 
-The cross-repository PR/SHA receipts, source-exact isolated test counts and
-unverified release gates are retained in the private application checkpoint
-`Hugloss/learning-app/docs/LEARNING-INTEGRITY-CYCLES-167-180-2026-12-01.md`.
+## Choose evidence for the change
+
+Run the affected native Node tests with synthetic contracts for local engine
+work. Exercise the private bank when claiming integration, a browser for
+rendering and interaction, and HTTPS for deployment. Reserve editorial and
+learning evaluation for content and mastery claims. Keep application release
+coordination with the application owner.
